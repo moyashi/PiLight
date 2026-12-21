@@ -1,7 +1,7 @@
 // Text: glyphs to paths, editing text, text on a path, QR codes and barcodes.
 import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
-import { getPrefs } from "../prefs";
+import { getPrefs, setPrefs } from "../prefs";
 import { api } from "../api";
 import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
@@ -144,10 +144,33 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
   return api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
 }
 
+/** How a new text looks: as the last text that was changed or picked to type in (the user, 2026-12-21, #122), kept
+ *  between sessions; Preferences ▸ Text holds the font, size and bold too. */
+export function lastTextLook(): Omit<TextSpec, "content"> {
+  const pf = getPrefs();
+  const m = pf.textMore ?? {};
+  return {
+    font: pf.textFont, size: pf.textSize, bold: pf.textBold, italic: pf.textItalic,
+    ...(m.orientation === "vertical" ? { orientation: "vertical" as const } : {}),
+    ...(m.align && m.align !== "left" ? { align: m.align } : {}),
+    ...(m.lineSpacing !== undefined && m.lineSpacing !== 1.2 ? { lineSpacing: m.lineSpacing } : {}),
+    ...(m.letterSpacing ? { letterSpacing: m.letterSpacing } : {}),
+  };
+}
+
+/** Remember a text's look for the next new text. Size is the letters' height, as the text's settings say. */
+export function rememberTextLook(s: TextSpec) {
+  const pf = getPrefs();
+  setPrefs({
+    ...pf,
+    textFont: s.font, textSize: s.size, textBold: s.bold, textItalic: s.italic,
+    textMore: { align: s.align, lineSpacing: s.lineSpacing, letterSpacing: s.letterSpacing, orientation: s.orientation },
+  });
+}
+
 /** Add a text at (x, y); returns its id (null if it couldn't be drawn). */
 export async function addText(x: number, y: number, spec?: TextSpec): Promise<string | null> {
-  const pf = getPrefs();
-  const s: TextSpec = spec ?? { content: "PiLight", font: pf.textFont, size: pf.textSize, bold: pf.textBold, italic: pf.textItalic };
+  const s: TextSpec = spec ?? { content: "PiLight", ...lastTextLook() };
   try {
     const paths = await textToPaths(s, x, y);
     const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("fill"), name: `Text “${s.content.slice(0, 16)}”`, paths, text: s };
@@ -199,7 +222,10 @@ const wanted = new Map<string, TextSpec>();
 export function patchText(id: string, patch: Partial<TextSpec>) {
   const it = getState().doc.items.find((i) => i.id === id);
   const cur = wanted.get(id) ?? (it?.kind === "vector" ? it.text : undefined);
-  if (cur) return editText(id, { ...cur, ...patch });
+  if (!cur) return;
+  const next = { ...cur, ...patch };
+  if (!("content" in patch) && !("onPath" in patch)) rememberTextLook(next);
+  return editText(id, next);
 }
 
 export async function editText(id: string, spec: TextSpec) {
@@ -370,3 +396,13 @@ function follow() {
   if (next !== doc) setState({ doc: next });
 }
 subscribeStore(follow);
+
+// a text picked to type in sets the look of the next new one (the user, 2026-12-21, #122)
+let editing: string | null = null;
+subscribeStore(() => {
+  const id = getState().textEditId ?? null;
+  if (id === editing) return;
+  editing = id;
+  const it = id ? getState().doc.items.find((i) => i.id === id) : undefined;
+  if (it?.kind === "vector" && it.text) rememberTextLook(it.text);
+});

@@ -67,6 +67,8 @@ export interface Prefs {
   textSize: number;
   textBold: boolean;
   textItalic: boolean;
+  /** the rest of the last text's look (the user, 2026-12-21, #122): alignment, spacing, upright or stacked */
+  textMore?: { align?: "left" | "center" | "right"; lineSpacing?: number; letterSpacing?: number; orientation?: "horizontal" | "vertical" };
   // import
   /** resolution assumed for bitmaps that don't say */
   imageDpi: number;
@@ -163,6 +165,16 @@ export function sanitizePrefs(raw: unknown): Prefs {
   p.autosaveMinutes = Math.max(0, Math.min(60, p.autosaveMinutes));
   p.snapStep = Math.max(0, Math.min(100, p.snapStep));
   p.textSize = Math.max(0.5, Math.min(500, p.textSize));
+  {
+    const m = p.textMore && typeof p.textMore === "object" ? p.textMore : {};
+    const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
+    p.textMore = {
+      align: m.align === "center" || m.align === "right" ? m.align : undefined,
+      lineSpacing: num(m.lineSpacing, 0.5, 5),
+      letterSpacing: num(m.letterSpacing, -50, 50),
+      orientation: m.orientation === "vertical" ? "vertical" : undefined,
+    };
+  }
   p.imageDpi = Math.max(10, Math.min(5000, p.imageDpi));
   return p;
 }

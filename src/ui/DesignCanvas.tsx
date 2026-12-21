@@ -1248,7 +1248,13 @@ export function DesignCanvas() {
       return;
     }
     if (tool === "text") {
-      // place it, then type straight into it
+      // on a text: type into it, with its own settings (the user, 2026-12-21, #122)
+      const on = pickAt(p, (it) => it.kind === "vector" && !!it.text);
+      if (on?.kind === "vector" && on.text) {
+        setState({ tool: "select", selection: [on.id], textEditId: on.id });
+        return;
+      }
+      // elsewhere: place a new one, looking like the last text, then type straight into it
       setState({ tool: "select" });
       addText(p.x, p.y).then((id) => id && setState({ selection: [id], textEditId: id }));
       return;
