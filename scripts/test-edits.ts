@@ -951,6 +951,10 @@ function check(ok: unknown, what: string) {
     check(a !== b && S.getState().doc.layers.length === 3 && names() === "Image, Image 2", `a second picture gets its own layer (${names()})`);
     check(S.ownImageLayer() === b && S.getState().doc.layers.length === 3, "an image layer with nothing on it yet is used, not another made");
     check(S.layerFor("image") === a, "with the preference off, the first image layer");
+    // "Image" deleted, "Image 2" kept: the next one takes the free name, not a second "Image 2" (issue 125)
+    S.setState({ doc: { ...S.getState().doc, layers: S.getState().doc.layers.filter((l) => l.id !== a), items: [img(b, "b")] } });
+    S.ownImageLayer();
+    check(names() === "Image 2, Image", `a new image layer's name isn't one already used (${names()})`);
   }
 
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);

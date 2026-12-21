@@ -934,13 +934,16 @@ export function layerFor(mode: "line" | "fill" | "image"): string {
 }
 
 /** An image layer of its own for a new picture (Preferences ▸ Workspace, "Put each new image on its own layer", the user,
- *  2026-12-20, PiLight#106): an image layer with nothing on it yet, else a new one, "Image", "Image 2"… */
+ *  2026-12-20, PiLight#106): an image layer with nothing on it yet, else a new one with the first free name of "Image",
+ *  "Image 2"… (counting the layers gave two "Image 2" once "Image" was deleted: PiLight#125) */
 export function ownImageLayer(): string {
   const { layers, items } = state.doc;
   const empty = layers.find((l) => l.mode === "image" && !items.some((i) => i.layerId === l.id));
   if (empty) return empty.id;
-  const n = layers.filter((l) => l.mode === "image").length;
-  const nl = makeLayer(layers.length, { name: n ? `Image ${n + 1}` : "Image", mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
+  const taken = new Set(layers.map((l) => l.name));
+  let name = "Image";
+  for (let n = 2; taken.has(name); n++) name = `Image ${n}`;
+  const nl = makeLayer(layers.length, { name, mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
   setState({ doc: { ...state.doc, layers: [...layers, nl] } });
   return nl.id;
 }

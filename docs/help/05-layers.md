@@ -16,8 +16,9 @@ A layer is a color plus a set of laser settings.
 - **Color.** Each layer has its own color, and objects on it are drawn in that color, so you can see at a glance
   what burns how. No two layers can share a color: in the color picker, colors other layers already use are crossed
   out.
-- **Objects.** Every object belongs to exactly one layer. To move objects to another layer, select them and click
-  that layer in the list. Selecting an object also brings up its layer's settings.
+- **Objects.** Every object belongs to exactly one layer. To move shapes and text to another layer, select them and
+  click that layer in the list. Pictures stay where they are when you click a layer: right-click one and choose the layer
+  under **Move to Layer**. Selecting an object also brings up its layer's settings.
 - **Mode.** A layer burns its objects by its mode: **Cut**, **Line**, **Fill**, **Image** or **Tool** (see
   [Modes](#modes)). Pictures can only go on an **Image** layer, and shapes and text only on the other kinds.
 - **Run order.** Layers run from the top of the list down. Drag a layer up or down to change the order. A common
