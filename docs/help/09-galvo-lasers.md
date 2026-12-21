@@ -27,6 +27,10 @@ per-minute speeds in **Preferences**.
 Galvo lasers with a JCZ (EZCAD) card or a BSL card connect by USB. PiLight finds the card itself: there's no port to
 pick.
 
+PiLight works with JCZ's EZCAD2 cards (such as the LMCV4). JCZ's newer **DLC cards**, the ones EZCAD3 uses (such as
+the DLC2-M4), aren't supported yet: PiLight tells you when it finds one. If you have one and would like to help add
+it, send a note with **Help ▸ Send Feedback…**.
+
 1. Plug the laser into the computer with its USB cable and switch it on.
 2. Add it with **Add Laser…**. Pick **By manufacturer and model** if it's listed (that sets up its work area, lens and
    speeds for you). Or pick **Find my Laser**: PiLight lists the card and asks which laser it's in, since the card

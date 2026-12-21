@@ -24,6 +24,10 @@ your laser uses decides how it connects and which settings you see.
   **Current Position** may not work right yet: check where a job will land, and start with a small job at low power.
   In the list it's **Ruida ▸ CO2 laser**, or your own model if it's there (such as the Monport Effi series, OMTech
   SH-G350 or Polar 350).
+  **On Windows, over USB:** PiLight needs a COM port for the laser, which FTDI's free serial driver (VCP, from
+  ftdichip.com) makes. RDWorks installs a different USB driver that makes no COM port, so a computer that runs the
+  laser from RDWorks may show no port in PiLight. Install FTDI's serial driver and plug the laser in again, or use
+  the network cable.
 - **Galvo lasers on a JCZ (EZCAD) or BSL card.** A *galvo* laser doesn't move a head: two small mirrors (the galvos)
   steer the beam through a lens, so it marks very fast over a smaller area. Most fiber, MOPA and UV markers work this
   way. The card inside is made by JCZ (the one EZCAD drives) or BSL, and it connects by USB.

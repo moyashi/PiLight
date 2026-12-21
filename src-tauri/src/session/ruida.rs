@@ -202,11 +202,25 @@ fn open(address: &str, to_port: u16, from_port: u16, key: Option<u8>) -> Result<
     Ok((l, about))
 }
 
+/// No USB port chosen. On Windows the usual reason is the driver (#121, 2026-12-21): PiLight reaches a Ruida through a
+/// COM port, which FTDI's serial (VCP) driver makes, but RDWorks installs FTDI's other driver, which makes none, so a
+/// laptop that runs the laser from RDWorks can still show no port here.
+fn no_usb_port() -> &'static str {
+    if cfg!(windows) {
+        "PiLight can't find the laser's USB port. Plug the laser in, switch it on, and choose its port (COM…). \
+         If there's no COM port for it, Windows is using RDWorks' USB driver, which PiLight can't use yet. Either \
+         install FTDI's free serial driver (VCP) from ftdichip.com and plug the laser in again, or connect PiLight to \
+         the laser over its network cable instead."
+    } else {
+        "Choose the laser's USB port first (plug the laser in and switch it on)."
+    }
+}
+
 /// A Ruida on its USB cable, at this serial port.
 fn open_usb(port: &str, key: Option<u8>) -> Result<(Link_, About), String> {
     let name = port.trim();
     if name.is_empty() {
-        return Err("Choose the laser's USB port first (plug the laser in and switch it on).".into());
+        return Err(no_usb_port().into());
     }
     // the controller's USB chip is a FIFO, so the speed is only nominal; flow control is what paces PiLight
     let p = serialport::new(name, 115_200)

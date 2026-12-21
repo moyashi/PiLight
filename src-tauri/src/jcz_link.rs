@@ -48,13 +48,30 @@ fn claim_failed(e: &str) -> String {
     format!("Couldn't use the laser's USB card: {e}. Close EZCAD or LightBurn and try again.")
 }
 
+/// JCZ's newer DLC cards (EZCAD3: the DLC2-M4 and others) answer as 9588 with another product number than the
+/// EZCAD2 cards PiLight drives (9899). Their protocol is another one, not described anywhere public; PiLight says so
+/// rather than "can't see the card" (feedback 2026-12-21: a DLC2-M4 on 9588:9979; 9990 and 9999 are reported for DLC
+/// boards before and after their driver loads them).
+pub const DLC_PIDS: [u16; 3] = [0x9979, 0x9990, 0x9999];
+pub fn is_dlc(vid: u16, pid: u16) -> bool {
+    vid == 0x9588 && DLC_PIDS.contains(&pid)
+}
+pub const DLC_NOT_YET: &str = "This laser has a JCZ DLC card (the one EZCAD3 uses). PiLight works with JCZ's EZCAD2 cards, but not with DLC cards yet: they speak a different language. To help add it, use Help ▸ Send Feedback… in PiLight.";
+
 impl JczLink {
     /// Open the first JCZ card plugged in.
     pub fn open() -> Result<JczLink, String> {
-        let info = nusb::list_devices()
-            .map_err(|e| format!("Couldn't list USB devices: {e}"))?
+        let list: Vec<_> = nusb::list_devices().map_err(|e| format!("Couldn't list USB devices: {e}"))?.collect();
+        let Some(info) = list
+            .iter()
             .find(|d| crate::usbscan::identify(d.vendor_id(), d.product_id(), d.product_string().unwrap_or("")).map(|c| c.0) == Some("bjjcz"))
-            .ok_or("PiLight can't see the laser's JCZ galvo card on USB. Is the laser switched on and plugged in to this computer?")?;
+            .cloned()
+        else {
+            if list.iter().any(|d| is_dlc(d.vendor_id(), d.product_id())) {
+                return Err(DLC_NOT_YET.into());
+            }
+            return Err("PiLight can't see the laser's JCZ galvo card on USB. Is the laser switched on and plugged in to this computer?".into());
+        };
         let dev = info.open().map_err(|e| format!("Couldn't open the laser's USB card: {e}. Is EZCAD or LightBurn still connected to it?"))?;
         let iface = dev
             .detach_and_claim_interface(0)
@@ -122,7 +139,14 @@ fn hex(p: &[u8]) -> String {
 
 #[cfg(test)]
 mod claim_tests {
-    use super::claim_failed;
+    use super::{claim_failed, is_dlc};
+
+    #[test]
+    fn dlc_cards_are_told_apart_from_ezcad2_ones() {
+        assert!(is_dlc(0x9588, 0x9979));
+        assert!(!is_dlc(0x9588, 0x9899));
+        assert!(!is_dlc(0x1234, 0x9979));
+    }
 
     #[test]
     fn a_driver_other_than_winusb_is_named() {
