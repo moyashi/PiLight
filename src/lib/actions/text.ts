@@ -7,7 +7,7 @@ import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
 import { addItems, commit, getState, layerFor, newId, selectedItems, setState, subscribeStore, toast, updateItems } from "../store";
 import { followPaths, guideOf, isPathText, keptShape, pathItem, type PathText } from "../pathText";
-import { layoutOnPath, layoutText, type Glyph } from "../textPath";
+import { inkRoom, layoutOnPath, layoutText, type Glyph, type Ink } from "../textPath";
 import { advance, defaultVars, expand } from "../variableText";
 import type { BarKind, BarcodeSpec, BBox, Doc, Item, Path, TextSpec, VectorItem } from "../types";
 import { align, flip } from "./arrange";
@@ -16,6 +16,8 @@ import { plain } from "./shapes";
 // ---------------------------------------------------------------- text
 
 const glyphCache = new Map<string, Glyph>();
+
+const inkOf = (m: TextMetrics): Ink => ({ left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent });
 
 /** One glyph per character, each in its own frame (pen at 0,0, baseline y = 0), with kerned advances. */
 async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
@@ -44,18 +46,20 @@ async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
     if (!g) {
       const pad = Math.ceil(fontPx * 0.25);
       const above = Math.ceil(fontPx * 1.25), below = Math.ceil(fontPx * 0.45);
-      const gw = ctx.measureText(ch).width;
+      const gm = ctx.measureText(ch);
       const gc = document.createElement("canvas");
-      gc.width = Math.ceil(gw + pad * 2);
-      gc.height = above + below + pad * 2;
+      // (0, 0) here is `above` over the baseline; more room for letters that reach further
+      const room = inkRoom([{ ink: inkOf(gm), x: 0, y: above }], pad, Math.ceil(gm.width + pad * 2), above + below + pad * 2, fontPx * 0.1);
+      gc.width = room.w;
+      gc.height = room.h;
       const gx = gc.getContext("2d")!;
       gx.fillStyle = "#fff";
       gx.fillRect(0, 0, gc.width, gc.height);
       gx.fillStyle = "#000";
       gx.font = font;
       gx.textBaseline = "alphabetic";
-      gx.fillText(ch, pad, pad + above);
-      const raw = await api.tracePng(gc.toDataURL("image/png"), -pad / pxPerMm, -(pad + above) / pxPerMm, gc.width / pxPerMm, gc.height / pxPerMm, 0.5);
+      gx.fillText(ch, room.x, room.y + above);
+      const raw = await api.tracePng(gc.toDataURL("image/png"), -room.x / pxPerMm, -(room.y + above) / pxPerMm, gc.width / pxPerMm, gc.height / pxPerMm, 0.5);
       const paths = await api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
       g = { advance: 0, paths };
       glyphCache.set(key, g);
@@ -83,23 +87,34 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
   });
   const n = lay.lines.length;
   const pad = Math.ceil(fontPx * 0.25);
-  c.width = Math.ceil(Math.max(lay.width, fontPx * 0.5) + pad * 2);
-  c.height = Math.ceil((n - 1) * fontPx * (spec.lineSpacing ?? 1.2) + fontPx * 1.3 + pad * 2);
+  const plain = !spec.letterSpacing;
+  ctx.textBaseline = "top";
+  // script fonts reach well above the text size and past the ends of a line: room for what's really drawn
+  const room = inkRoom(
+    lay.lines.flatMap((l) => !l.chars.length ? [] : plain
+      ? [{ ink: inkOf(ctx.measureText(l.chars.join(""))), x: l.xs[0], y: l.y }]
+      : l.chars.map((ch, i) => ({ ink: inkOf(ctx.measureText(ch)), x: l.xs[i], y: l.y }))),
+    pad,
+    Math.ceil(Math.max(lay.width, fontPx * 0.5) + pad * 2),
+    Math.ceil((n - 1) * fontPx * (spec.lineSpacing ?? 1.2) + fontPx * 1.3 + pad * 2),
+    fontPx * 0.1,
+  );
+  c.width = room.w;
+  c.height = room.h;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = "#000";
   ctx.font = font;
   ctx.textBaseline = "top";
-  const plain = !spec.letterSpacing;
   for (const l of lay.lines) {
     if (!l.chars.length) continue;
     // whole lines keep the font's own kerning exactly; with letter spacing, place character by character
-    if (plain) ctx.fillText(l.chars.join(""), pad + l.xs[0], pad + l.y);
-    else l.chars.forEach((ch, i) => ctx.fillText(ch, pad + l.xs[i], pad + l.y));
+    if (plain) ctx.fillText(l.chars.join(""), room.x + l.xs[0], room.y + l.y);
+    else l.chars.forEach((ch, i) => ctx.fillText(ch, room.x + l.xs[i], room.y + l.y));
   }
   const data = c.toDataURL("image/png");
   const wMm = c.width / pxPerMm, hMm = c.height / pxPerMm;
-  const raw = await api.tracePng(data, x - pad / pxPerMm, y - pad / pxPerMm, wMm, hMm, 0.5);
+  const raw = await api.tracePng(data, x - room.x / pxPerMm, y - room.y / pxPerMm, wMm, hMm, 0.5);
   // smooth the pixel outline into real curves (half a render pixel of tolerance)
   return api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
 }
@@ -124,23 +139,32 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
   const tall = Math.max(fontPx, ...lens);
   const pad = Math.ceil(fontPx * 0.5);
   const c = document.createElement("canvas");
-  c.width = Math.ceil((cols.length - 1) * pitch + fontPx + pad * 2);
-  c.height = Math.ceil(tall + fontPx * 0.4 + pad * 2);
   const ctx = c.getContext("2d")!;
+  const align = spec.align ?? "left";
+  const rtl = columnsRightToLeft(spec.content);
+  const at = cols.flatMap((col, k) => {
+    const i = rtl ? cols.length - 1 - k : k;
+    const shift = align === "center" ? (tall - lens[k]) / 2 : align === "right" ? tall - lens[k] : 0;
+    return col.flatMap((ch, j) => (ch.trim() ? [{ ch, x: i * pitch + fontPx / 2, y: shift + j * step }] : []));
+  });
+  ctx.font = font;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const room = inkRoom(
+    at.map((a) => ({ ink: inkOf(ctx.measureText(a.ch)), x: a.x, y: a.y })),
+    pad, Math.ceil((cols.length - 1) * pitch + fontPx + pad * 2), Math.ceil(tall + fontPx * 0.4 + pad * 2), fontPx * 0.1,
+  );
+  // (setting its size clears the canvas and what was set on it)
+  c.width = room.w;
+  c.height = room.h;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = "#000";
   ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  const align = spec.align ?? "left";
-  const rtl = columnsRightToLeft(spec.content);
-  cols.forEach((col, k) => {
-    const i = rtl ? cols.length - 1 - k : k;
-    const shift = align === "center" ? (tall - lens[k]) / 2 : align === "right" ? tall - lens[k] : 0;
-    col.forEach((ch, j) => { if (ch.trim()) ctx.fillText(ch, pad + i * pitch + fontPx / 2, pad + shift + j * step); });
-  });
-  const raw = await api.tracePng(c.toDataURL("image/png"), x - pad / pxPerMm, y - pad / pxPerMm, c.width / pxPerMm, c.height / pxPerMm, 0.5);
+  for (const a of at) ctx.fillText(a.ch, room.x + a.x, room.y + a.y);
+  const raw = await api.tracePng(c.toDataURL("image/png"), x - room.x / pxPerMm, y - room.y / pxPerMm, c.width / pxPerMm, c.height / pxPerMm, 0.5);
   return api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
 }
 

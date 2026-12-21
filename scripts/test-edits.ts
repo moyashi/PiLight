@@ -841,6 +841,15 @@ function check(ok: unknown, what: string) {
     check(its().length === 1 && its()[0].paths.length === 4, "text isn't taken apart into holes");
   }
 
+  // tall script letters get room in the picture they're traced from; ordinary ones keep the picture as it was (issue 128)
+  {
+    const { inkRoom } = await import("../src/lib/textPath");
+    const usual = inkRoom([{ ink: { left: 0, right: 300, ascent: 5, descent: 90 }, x: 0, y: 0 }], 25, 350, 180, 10);
+    check(usual.x === 25 && usual.y === 25 && usual.w === 350 && usual.h === 180, "an ordinary font's picture is as before");
+    const tall = inkRoom([{ ink: { left: 60, right: 420, ascent: 80, descent: 200 }, x: 0, y: 0 }], 25, 350, 180, 10);
+    check(tall.x === 70 && tall.y === 90 && tall.w === 500 && tall.h === 300, "a script font's tall and long letters aren't cut off");
+  }
+
   // LightBurn's tool layers T1 and T2 are guides: never a layer the laser runs (issue 67)
   {
     const { parseLbrn } = await import("../src/lib/lbrn");

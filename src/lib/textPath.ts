@@ -179,3 +179,24 @@ export function layoutText(text: string, measure: (s: string) => number, size: n
     }),
   };
 }
+
+/** What the canvas says a string's ink covers, px from where it's drawn (TextMetrics' `actualBoundingBox…`). */
+export interface Ink { left: number; right: number; ascent: number; descent: number }
+
+/**
+ * The picture a text needs, px: `x`, `y` = where the text's own (0, 0) goes in it, `w`, `h` = its size. `pad` all round
+ * and `w`, `h` are what an ordinary font needs; a font whose letters reach further out (tall script capitals, long
+ * swashes) gets more room, so nothing is cut off (issue 128). Whole pixels, so other fonts trace exactly as before.
+ */
+export function inkRoom(marks: { ink: Ink; x: number; y: number }[], pad: number, w: number, h: number, margin: number) {
+  let l = 0, t = 0, r = 0, b = 0;
+  const ok = (v: number) => (Number.isFinite(v) ? v : 0);
+  for (const { ink, x, y } of marks) {
+    l = Math.min(l, x - ok(ink.left));
+    t = Math.min(t, y - ok(ink.ascent));
+    r = Math.max(r, x + ok(ink.right));
+    b = Math.max(b, y + ok(ink.descent));
+  }
+  const x = Math.max(pad, Math.ceil(margin - l)), y = Math.max(pad, Math.ceil(margin - t));
+  return { x, y, w: Math.max(w - pad + x, Math.ceil(x + r + margin)), h: Math.max(h - pad + y, Math.ceil(y + b + margin)) };
+}
