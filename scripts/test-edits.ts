@@ -846,15 +846,12 @@ function check(ok: unknown, what: string) {
     check(lp.layers.map((l) => `${l.settings.name} ${l.settings.mode} ${l.settings.color} ${l.subs.length}`).join() === "C00 line #000000 0,T1 tool #f36926 0,T2 tool #0c96d9 0", "LightBurn's tool layers come in as Tool layers");
   }
 
-  // pictures come in as they are; the work area's color (issue 67)
+  // pictures come in as they are (issue 67)
   {
     const P = await import("../src/lib/prefs");
-    const T = await import("../src/lib/themes");
     check(!P.DEFAULT_PREFS.grayImports && !P.DEFAULT_PREFS.showImageAdjustments, "pictures keep their look unless asked");
     const kept = P.sanitizePrefs({ grayImports: true, showImageAdjustments: true, bedShade: "medium" });
-    check(kept.grayImports && kept.showImageAdjustments && kept.bedShade === "medium", "saved choices stay");
-    check(P.sanitizePrefs({ bedShade: "toString" }).bedShade === "theme" && P.sanitizePrefs({}).bedShade === "theme", "a work area color that isn't one is the theme's");
-    check(Object.values(T.BED_SHADES).every((c) => T.contrast(c["canvas-ink"], c.bed)! > 4.5 && T.contrast(c["grid-major"], c.bed)! > 1.3 && T.contrast(c.grid, c.bed)! > 1.1), "the grid shows on every work area color");
+    check(kept.grayImports && kept.showImageAdjustments && !("bedShade" in kept), "saved choices stay; an old work area color is dropped");
   }
 
   // File ▸ Open Recent (issue 67)

@@ -319,8 +319,6 @@ It happens straight away, without waiting for **OK**.
 
 ### Workspace
 
-- **Work area:** its **Color** on screen: the theme's own, white, or light, medium or dark gray. It stays when you change
-  themes.
 - **Grid & snapping:** **Show the grid**, **Snap to the grid**, **Grid snap step** (0 picks one for you: 1 mm, or
   1/16 in when you work in inches), and **Snap to objects (edges and centers)**. Hold **Alt** while dragging to skip
   snapping for that move.

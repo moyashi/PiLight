@@ -1,7 +1,7 @@
 // Preferences (PiLight ▸ Preferences…): how the editor behaves, kept between
 // runs. Machine-specific settings live in Device Settings instead.
 import { useSyncExternalStore } from "react";
-import { BED_SHADES, DEFAULT_THEME, type BedShade } from "./themes";
+import { DEFAULT_THEME } from "./themes";
 import type { WheelMode } from "./wheel";
 
 export interface Prefs {
@@ -49,8 +49,6 @@ export interface Prefs {
   mcpEnabled: boolean;
   /** …and may home, jog, frame and turn the rotary (laser off) */
   mcpAllowMotion: boolean;
-  /** the work area's color, whatever the theme ("theme": the theme's own) */
-  bedShade: BedShade;
   // units & grid
   /** speeds per second or per minute ("auto": mm/s with millimeters, in/min with inches); see units.ts */
   speedTime: "auto" | "s" | "min";
@@ -111,7 +109,6 @@ export const DEFAULT_PREFS: Prefs = {
   checkUpdatesOnStart: true,
   mcpEnabled: false,
   mcpAllowMotion: false,
-  bedShade: "theme",
   showGrid: true,
   snapGridDefault: true,
   snapObjectsDefault: true,
@@ -145,7 +142,6 @@ export function sanitizePrefs(raw: unknown): Prefs {
   const was = (k: string) => (typeof r[k] === "string" ? (r[k] as string) : "");
   if (p.theme === "light") p.theme = was("themeLight") || "pilight";
   if (p.theme === "dark") p.theme = was("themeDark") || "pilight-dark";
-  if (p.bedShade !== "theme" && !Object.hasOwn(BED_SHADES, p.bedShade)) p.bedShade = "theme";
   if (!["auto", "s", "min"].includes(p.speedTime)) p.speedTime = "auto";
   // 0.29.0 and 0.29.1 only had "speeds stay in millimeters"
   if (r.speedLen === undefined && r.speedMm === true) p.speedLen = "mm";
