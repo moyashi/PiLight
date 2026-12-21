@@ -298,6 +298,8 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
   const [found, setFound] = useState<Found[] | null>(null);
   const [net, setNet] = useState<NetLaser[] | null>(null);
   const [usbNote, setUsbNote] = useState("");
+  /** nothing found on Linux because this account can't use USB serial ports (issue 124), or brltty has the chip */
+  const [linuxWhy, setLinuxWhy] = useState<string | null>(null);
   /** another app holds the port Ruida lasers answer to */
   const [ruidaBusy, setRuidaBusy] = useState(false);
   const [kind, setKind] = useState<LaserKind>("diode");
@@ -321,6 +323,7 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
     setWhichGalvo(null);
     setWhichGrbl(null);
     setUsbNote("");
+    setLinuxWhy(null);
     setRuidaBusy(false);
     // USB ports can't be looked at while a laser holds one; the network and raw USB cards can
     const usb = api.findLasers().catch((e) => { setUsbNote(String(e)); return [] as Found[]; });
@@ -332,6 +335,7 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
     setFound(u);
     setNet(n);
     setGalvos(g);
+    if (!u.length) setLinuxWhy(await api.serialPortHint().catch(() => null));
     setBusy(false);
   };
   // catalog lasers that use this galvo card (ComMarker COX for BSL…)
@@ -362,6 +366,13 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
       name: cm?.name ?? (f.desc ? `${f.desc}` : `Laser on ${f.port.split("/").pop()}`),
     });
   };
+  /** What a Ruida says of itself: its work area ("… 900 × 600 mm"). */
+  const ruida = (said: string): Machine => {
+    const size = /(\d+) × (\d+) mm/.exec(said);
+    const kb = catalog().find((m) => m.id === "co2-ruida") ?? base;
+    return { ...kb, ...(size ? { bedW: +size[1], bedH: +size[2] } : {}) };
+  };
+  const useRuidaUsb = (f: Found) => onPick({ ...ruida(f.firmware), connKind: "serial", address: f.port, link: "usb", name: tr("Ruida laser on USB") });
   const xtoolModels = (family: string): CatalogModel[] =>
     (LASER_CATALOG.find((c) => c.maker === "xTool")?.models ?? []).filter((x) => (x.patch?.family ?? catalog().find((p) => p.id === x.base)?.family) === family);
   const link = (n: NetLaser) => (n.usb ? "usb" : "wifi") as LinkKind;
@@ -399,10 +410,7 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
       return onPick({ ...kb, controller: "grbl", family: "", connKind: "tcp", address: n.address, link: "wifi", name: `${n.model || "GRBL laser"} at ${n.address}` });
     }
     if (n.connKind === "ruida") {
-      // it says its work area ("… 900 × 600 mm")
-      const size = /(\d+) × (\d+) mm/.exec(n.model);
-      const kb = catalog().find((m) => m.id === "co2-ruida") ?? base;
-      return onPick({ ...kb, ...(size ? { bedW: +size[1], bedH: +size[2] } : {}), connKind: "ruida", address: n.address, link: "ethernet", name: `Ruida laser at ${n.address}` });
+      return onPick({ ...ruida(n.model), connKind: "ruida", address: n.address, link: "ethernet", name: `Ruida laser at ${n.address}` });
     }
     if (n.connKind === "aliencell") {
       // it says its model and laser ("Aliencell X1 · X1-PW20-01"): that Aliencell model, at the power its laser code says
@@ -488,6 +496,7 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
       </div>
     );
   }
+  const grbl = found?.filter((f) => f.controller !== "ruida") ?? [];
   const none = found && net && galvos && !found.length && !net.length && !galvos.length;
   return (
     <div className="wiz-form">
@@ -505,11 +514,19 @@ function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machin
       {none && (
         <div className="muted-text">{tr("No laser answered. Check it's switched on, plugged in or on the same network as this computer, and that no other program (LightBurn, the manufacturer's app) has it open, then look again. You can also add it by model.")}</div>
       )}
-      {found && found.length > 0 && (
+      {linuxWhy === "dialout" && <div className="warning">{tr("This Linux account isn't allowed to use USB serial ports yet. Run \"sudo usermod -aG dialout $USER\", then log out and back in.")}</div>}
+      {linuxWhy === "brltty" && <div className="warning">{tr("Linux's braille display service (brltty) has taken the laser's USB chip. Remove it with \"sudo apt remove brltty\", then unplug the laser and plug it in again.")}</div>}
+      {found?.filter((f) => f.controller === "ruida").map((f) => (
+        <button key={f.port} className="wiz-found" onClick={() => useRuidaUsb(f)}>
+          <b>{f.firmware}</b>
+          <span>{tr("On the USB cable")} · {f.port}</span>
+        </button>
+      ))}
+      {grbl.length > 0 && (
         <>
           <Segmented<LaserKind> value={kind} onChange={setKind} options={[["diode", tr("Diode")], ["co2", tr("CO2")], ["fiber", tr("Fiber")], ["mopa", tr("MOPA")], ["uv", tr("UV")]]} />
           <div className="muted-text">{tr("A GRBL controller can't say what kind of laser it drives: pick the type above, then the laser.")}</div>
-          {found.map((f) => {
+          {grbl.map((f) => {
             const r = machineFromDollars(parseDollars(f.lines));
             return (
               <button key={f.port} className="wiz-found" onClick={() => setWhichGrbl({ f })}>

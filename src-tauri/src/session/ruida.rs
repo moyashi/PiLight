@@ -69,6 +69,14 @@ pub fn identify_usb(port: &str, m: &Machine) -> Result<String, String> {
     Ok(a.name())
 }
 
+/// What a Ruida on this USB port says it is, if there is one (Find my Laser, which doesn't know what's on the port).
+/// One question, with the usual key; nothing moves. No flow control here: the question is 4 bytes, and a board that
+/// isn't a Ruida and never says it's ready would hold PiLight up for good.
+pub fn on_usb(port: &str) -> Option<String> {
+    let p = serialport::new(port, 115_200).flow_control(serialport::FlowControl::None).timeout(Duration::from_millis(50)).open().ok()?;
+    usb_link(Box::new(p), port, None).ok().map(|(_, a)| a.name())
+}
+
 /// What the controller said on connecting.
 struct About {
     /// the controller's card number (its high half names the model)

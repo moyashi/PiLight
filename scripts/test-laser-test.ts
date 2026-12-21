@@ -37,7 +37,7 @@ is("listen start", startArgs(t("grbl", "10.0.0.2:8080"), true), { host: "10.0.0.
 is("Ruida start", startArgs(t("ruida"), false).way, "ruida");
 is("xTool USB start", startArgs(t("xtool", "usb"), false), { host: "usb", ports: [], way: "redirect", baud: 115200 });
 
-const f = targetsFound([{ port: "COM3", desc: "USB Serial", baud: 115200, firmware: "Grbl 1.1" }],
+const f = targetsFound([{ port: "COM3", desc: "USB Serial", baud: 115200, firmware: "Grbl 1.1" }, { port: "COM4", controller: "ruida", desc: "FTDI", baud: 115200, firmware: "Ruida controller (card 6510)" }],
   [{ address: "10.0.0.3", connKind: "tcp", model: "Grbl 1.1h", usb: false }, { address: "172.25.3.1", connKind: "xtool-v2", model: "", usb: true },
     { address: "10.0.0.4", connKind: "xtool-wifi", model: "D1 Pro", usb: false }, { address: "10.0.0.5", connKind: "aliencell", model: "Aliencell X1", usb: false }],
   [{ controller: "bsl", name: "BSL card", maker: "", product: "", vid: 1, pid: 2 }]);

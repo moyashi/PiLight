@@ -85,6 +85,9 @@ Use this when your laser isn't in the list, or you'd rather PiLight looked for i
    - A **GRBL** controller can't say what kind of laser it drives or which model it is. Pick the type (Diode, CO2,
      Fiber, MOPA, UV) above the list, then pick your laser in **Which laser is on …?** and press **Use this laser**.
      PiLight suggests the lasers that match what it found. The work area the controller reports is used either way.
+   - A **Ruida** controller says its work area, not which laser it's in: check the settings after adding it. On a USB
+     cable PiLight finds it if its key is 88, as on most; if it isn't found, add it by model and choose its key (see
+     [The kinds of laser PiLight drives](#the-kinds-of-laser-pilight-drives)).
    - A **galvo card** says who made the card, not which laser it's in. Pick your laser once and PiLight remembers.
    - A **newer xTool** may ask whether to allow PiLight. Press the button on the laser or accept it on its screen.
      That's only needed once.

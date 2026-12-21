@@ -134,7 +134,7 @@ export const api = {
     invoke<{ dots: string; cols: number; rows: number; realCols: number; realRows: number; adjusted: string; aw: number; ah: number; histSource: number[]; histAdjusted: number[] }>(
       "image_preview", { item, layer, maxDots, adjustedPx }),
   imageAutoLevels: (imageId: string) => invoke<[number, number]>("image_auto_levels", { imageId }),
-  findLasers: () => invoke<{ port: string; desc: string; baud: number; firmware: string; lines: string[] }[]>("find_lasers"),
+  findLasers: () => invoke<{ port: string; controller: "grbl" | "ruida"; desc: string; baud: number; firmware: string; lines: string[] }[]>("find_lasers"),
   /** returns the new connection's number ("laser-closed" from older ones is ignored) */
   // Laser commands go to one connection: `session` is its number (`newSessionId`, one per laser tab's connection).
   /** connect as connection `session`, first ending connection `replace` (the tab's last one); returns `session` */

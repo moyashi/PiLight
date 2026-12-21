@@ -46,9 +46,10 @@ export function targetOf(m: Machine): Target | null {
   return net ? { ...base, kind: rec === "grbl" && m.connKind === "tcp" ? "grbl" : "network" } : null;
 }
 
-export function targetsFound(usb: { port: string; desc: string; baud: number; firmware: string }[], net: NetLaser[], cards: UsbLaser[]): Target[] {
+export function targetsFound(usb: { port: string; controller?: string; desc: string; baud: number; firmware: string }[], net: NetLaser[], cards: UsbLaser[]): Target[] {
   return [
-    ...usb.map((f): Target => ({ kind: "serial", name: `${f.desc} ${f.firmware}`.trim(), address: f.port, baud: f.baud })),
+    // a Ruida on its USB cable can't be recorded (as `targetOf`)
+    ...usb.filter((f) => f.controller !== "ruida").map((f): Target => ({ kind: "serial", name: `${f.desc} ${f.firmware}`.trim(), address: f.port, baud: f.baud })),
     ...net.map((n): Target => {
       const xtool = n.connKind.startsWith("xtool");
       return {

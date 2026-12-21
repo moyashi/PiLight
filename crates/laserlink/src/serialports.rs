@@ -67,13 +67,16 @@ pub fn same_socket(a: &str, b: &str) -> bool {
     matches!((socket(a), socket(b)), (Some(x), Some(y)) if x == y)
 }
 
-/// Linux only: why no USB serial port shows up for a laser that's plugged in, when PiLight can tell.
+/// Linux only: why no USB serial port shows up (or can be opened) for a laser that's plugged in, when PiLight can tell.
 /// A CH340/CH341 (WCH, vendor 1a86) on USB with brltty running means brltty took it.
 pub fn linux_hint() -> Option<String> {
     if !cfg!(target_os = "linux") {
         return None;
     }
-    let ch34x = nusb::list_devices().ok()?.any(|d| d.vendor_id() == 0x1a86);
+    let usb: Vec<u16> = nusb::list_devices().ok()?.map(|d| d.vendor_id()).collect();
+    let ch34x = usb.contains(&0x1a86);
+    // the other usual USB serial chips: FTDI (Ruida controllers) and Silicon Labs
+    let serial = ch34x || usb.contains(&0x0403) || usb.contains(&0x10c4);
     let brltty = std::fs::read_dir("/proc").ok()?.flatten().any(|e| {
         std::fs::read_to_string(e.path().join("comm")).map(|c| c.trim() == "brltty").unwrap_or(false)
     });
@@ -84,7 +87,7 @@ pub fn linux_hint() -> Option<String> {
         .unwrap_or(true);
     if ch34x && brltty {
         Some("brltty".into())
-    } else if ch34x && !in_dialout {
+    } else if serial && !in_dialout {
         Some("dialout".into())
     } else {
         None

@@ -1255,7 +1255,7 @@ async fn find_lasers(state: State<'_, AppState>) -> R<Vec<probe::Found>> {
     if !state.sessions.lock().unwrap().is_empty() {
         return Err("Disconnect from the laser first, so its port is free to look at.".into());
     }
-    tauri::async_runtime::spawn_blocking(probe::find).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(|| probe::find(&session::ruida_on_usb)).await.map_err(|e| e.to_string())
 }
 
 /// Add Laser wizard: can PiLight reach the laser over this connection? (doesn't connect)
