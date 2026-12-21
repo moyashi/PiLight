@@ -9,9 +9,8 @@
 //!   galvo_0.gc     galvo G-code (empty for gantry heads like the X1 CO2 head)
 //!   task_multi.json segment list the firmware reads first
 //!
-//! Scope: only the X1-style **gantry** job (motion = Gantry) is built, because
-//! that is the only V2 machine captured. Galvo V2 models (F1, F2, UV) use a
-//! different job and are not built here.
+//! Scope: only the X1-style **gantry** job (motion = Gantry) is built here. The
+//! F2 Ultra and F2 Ultra UV use a different job file: `xtool_gs`.
 //!
 //! NOT yet validated on hardware. The frame geometry and coordinates are
 //! understood; the opaque setup M-codes are reproduced verbatim from the one

@@ -405,8 +405,9 @@ If you have a LightBurn device file for your laser, PiLight can read it: an .lbd
 
 - **By manufacturer and model:** press **Use a LightBurn file from the manufacturer…** under the list. A
   manufacturer file adds that manufacturer's lasers to the list. You don't need this for lasers already in the list.
-- **Find my Laser:** press **Use a LightBurn file…**. Its settings are used on top of what PiLight found; the
-  connection stays as found.
+- **Find my Laser:** press **Use a LightBurn file…**. Pick your laser in what PiLight found, and the file's settings
+  go on top (the connection stays as found). If PiLight didn't find it, press **Set it up from this file**, then
+  choose how it connects.
 - **Set it up myself:** **From a LightBurn file…** turns it into a PiLight laser device file.
 
 If the file has several lasers, PiLight asks which one.

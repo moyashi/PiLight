@@ -208,7 +208,7 @@ export function AddLaserWizard() {
               </div>
             </div>
           )}
-          {step === "find" && <FindStep onPick={(m) => ready(m, true)} onCustom={(p) => { setPreset(p); go("custom"); }} base={base("diode-10w")} />}
+          {step === "find" && <FindStep onPick={(m) => ready(m, true)} onFile={(m) => ready(m)} onCustom={(p) => { setPreset(p); go("custom"); }} base={base("diode-10w")} />}
           {step === "model" && <ModelStep onPick={(m) => ready(m, trial)} />}
           {step === "custom" && <LaserDeviceEditor preset={path === "find" ? preset : null} onAdd={(m) => ready(m, path === "find" && !!preset)} stepBack={editorBack} />}
           {step === "connect" && draft && <ConnectStep m={draft} up={up} onTested={setTested} />}
@@ -288,7 +288,7 @@ function Summary({ m }: { m: Machine }) {
 
 // ---------------------------------------------------------------- Find my Laser
 
-function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => void; onCustom: (preset: Partial<Machine>) => void; base: Machine }) {
+function FindStep({ onPick: done, onFile, onCustom, base }: { onPick: (m: Machine) => void; onFile: (m: Machine) => void; onCustom: (preset: Partial<Machine>) => void; base: Machine }) {
   // the manufacturer's LightBurn file, if the user has one: its settings on top of what was found (not the connection)
   const [dev, setDev] = useState<LbDevice | null>(null);
   const onPick = (m: Machine) => done(withLbdev(m, dev, true));
@@ -492,7 +492,8 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
   return (
     <div className="wiz-form">
       <p className="wiz-lead">{tr("Switch the laser on. PiLight looks on the USB ports and on this computer's network.")}</p>
-      <LbdevButton dev={dev} set={setDev} />
+      {/* the laser wasn't found: the file alone sets it up, and the connection step asks how it's reached (issue 124) */}
+      <LbdevButton dev={dev} set={setDev} onUse={(d) => onFile({ ...withLbdev((d.patch.controller === "ruida" && catalog().find((m) => m.id === "co2-ruida")) || base, d, false), name: d.name })} />
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={scan}>{busy ? tr("Looking…") : tr("Look again")}</button>
         {busy && <span className="muted-text">{tr("Checking USB ports and the network; this takes a few seconds. Nothing moves.")}</span>}
@@ -623,7 +624,8 @@ async function chooseLightBurnFile() {
 
 /** "Have a LightBurn file?": an .lbdev, .lbvendor or .lbzip, whose settings go on top of the laser picked (a file
  *  with several lasers asks which). `onVendor`: a manufacturer file goes there instead (the model list adds its lasers). */
-function LbdevButton({ dev, set, onVendor }: { dev: LbDevice | null; set: (d: LbDevice | null) => void; onVendor?: (v: Vendor) => void }) {
+/** `onUse`: a button to set the laser up from the file alone (Find my Laser, when nothing was found) */
+function LbdevButton({ dev, set, onVendor, onUse }: { dev: LbDevice | null; set: (d: LbDevice | null) => void; onVendor?: (v: Vendor) => void; onUse?: (d: LbDevice) => void }) {
   const [list, setList] = useState<LbDevice[]>([]);
   const load = async () => {
     try {
@@ -646,7 +648,11 @@ function LbdevButton({ dev, set, onVendor }: { dev: LbDevice | null; set: (d: Lb
       )}
       <div><span>{tr("From")}{" "}{dev.name}</span>{dev.found.join(" · ")}</div>
       {dev.notes.map((n) => <div key={n} className="muted-text">{n}</div>)}
-      <div className="row"><button className="btn" onClick={() => { set(null); setList([]); }}>{tr("Don't use this file")}</button></div>
+      {onUse && <div className="muted-text">{tr("Found your laser below? Pick it there and these settings go with it. If it isn't found, set it up from the file and choose how it connects next.")}</div>}
+      <div className="row">
+        {onUse && <button className="btn primary" onClick={() => onUse(dev)}>{tr("Set it up from this file")}</button>}
+        <button className="btn" onClick={() => { set(null); setList([]); }}>{tr("Don't use this file")}</button>
+      </div>
     </div>
   ) : onVendor ? (
     // By manufacturer: the list already has the laser's settings, so this is a quiet extra
