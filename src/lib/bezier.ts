@@ -203,7 +203,7 @@ export interface CornerCut { ux: number; uy: number; vx: number; vy: number; la:
  * point). Null where there's no corner. With `r` a corner takes at most half of each line; a corner with a radius of its
  * own may take what its neighbors leave.
  */
-export function cornerCuts(pts: Pt[], closed: boolean, r: number, radii: Record<number, number> = {}): (CornerCut | null)[] {
+export function cornerCuts(pts: Pt[], closed: boolean, r: number, radii: Record<number, number> = {}, cove = false, coves: Record<number, boolean> = {}): (CornerCut | null)[] {
   const n = pts.length;
   const cuts = pts.map((P, i): CornerCut | null => {
     if (n < 3 || (!closed && (i === 0 || i === n - 1))) return null;
@@ -216,7 +216,9 @@ export function cornerCuts(pts: Pt[], closed: boolean, r: number, radii: Record<
     if (theta > Math.PI - 0.02 || theta < 1e-3) return null;
     const tanHalf = Math.tan(theta / 2);
     const own = radii[i];
-    const t = own === undefined ? Math.min(Math.max(0, r) / tanHalf, la / 2, lb / 2) : Math.max(0, own) / tanHalf;
+    // a rounded corner meets the lines r / tan(θ/2) from the corner; a cove (a circle around the corner) at r
+    const k = (coves[i] ?? cove) ? 1 : tanHalf;
+    const t = own === undefined ? Math.min(Math.max(0, r) / k, la / 2, lb / 2) : Math.max(0, own) / k;
     return { ux, uy, vx, vy, la, lb, tanHalf, t };
   });
   const asked = cuts.map((c) => c?.t ?? 0);
@@ -237,17 +239,30 @@ export function cornerArc(P: Pt, c: Pick<CornerCut, "ux" | "uy" | "vx" | "vy" | 
   return [{ ...T1, out: { x: T1.x - c.ux * h, y: T1.y - c.uy * h } }, { ...T2, in: { x: T2.x - c.vx * h, y: T2.y - c.vy * h } }];
 }
 
-/** Round the corners of a straight-edged outline (see cornerCuts for how the radii are limited). */
-export function filletNodes(pts: Pt[], r: number, radii?: Record<number, number>, closed = true): CurveNode[] {
-  if (pts.length < 3 || (r <= 0 && !radii)) return pts.map((p) => ({ x: p.x, y: p.y }));
-  return cornerCuts(pts, closed, r, radii).flatMap((c, i): CurveNode[] =>
-    !c || c.t * c.tanHalf < 0.01 ? [{ x: pts[i].x, y: pts[i].y }] : cornerArc(pts[i], c, c.t));
+/** The two nodes of a cove: a circle's arc around the corner `P`, `t` from it along both lines, curving inward. */
+export function coveArc(P: Pt, c: Pick<CornerCut, "ux" | "uy" | "vx" | "vy" | "tanHalf">, t: number): [CurveNode, CurveNode] {
+  const theta = 2 * Math.atan(c.tanHalf); // the angle between the lines, which the arc sweeps
+  const h = (4 / 3) * Math.tan(theta / 4) * t;
+  const dot = c.ux * c.vx + c.uy * c.vy;
+  const unit = (x: number, y: number) => { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; };
+  const d1 = unit(c.vx - dot * c.ux, c.vy - dot * c.uy), d2 = unit(c.ux - dot * c.vx, c.uy - dot * c.vy);
+  const T1 = { x: P.x + c.ux * t, y: P.y + c.uy * t }, T2 = { x: P.x + c.vx * t, y: P.y + c.vy * t };
+  return [{ ...T1, out: { x: T1.x + d1.x * h, y: T1.y + d1.y * h } }, { ...T2, in: { x: T2.x + d2.x * h, y: T2.y + d2.y * h } }];
 }
 
-/** An outline with its corners rounded: all of them by `r` (closed outlines only), or single ones by `radii`. */
-export function roundPath(p: Path, r: number, radii?: Record<number, number>): Path {
+/** Round (or cove) the corners of a straight-edged outline (see cornerCuts for how the radii are limited). */
+export function filletNodes(pts: Pt[], r: number, radii?: Record<number, number>, closed = true, cove = false, coves: Record<number, boolean> = {}): CurveNode[] {
+  if (pts.length < 3 || (r <= 0 && !radii)) return pts.map((p) => ({ x: p.x, y: p.y }));
+  return cornerCuts(pts, closed, r, radii, cove, coves).flatMap((c, i): CurveNode[] => {
+    const cv = coves[i] ?? cove;
+    return !c || c.t * (cv ? 1 : c.tanHalf) < 0.01 ? [{ x: pts[i].x, y: pts[i].y }] : cv ? coveArc(pts[i], c, c.t) : cornerArc(pts[i], c, c.t);
+  });
+}
+
+/** An outline with its corners rounded (or coved): all of them by `r` (closed outlines only), or single ones by `radii`. */
+export function roundPath(p: Path, r: number, radii?: Record<number, number>, cove = false, coves?: Record<number, boolean>): Path {
   const all = p.closed ? r : 0;
-  return all > 0 || radii ? withNodes(filletNodes(p.pts, all, radii, p.closed), p.closed) : p;
+  return all > 0 || radii ? withNodes(filletNodes(p.pts, all, radii, p.closed, cove, coves), p.closed) : p;
 }
 
 /** SVG arc (endpoint form) → cubic segments, each ≤ 90°. Returns [c1, c2, end] triples. */

@@ -122,15 +122,22 @@ Select a rectangle, polygon, star, closed line shape or a library shape whose to
 click its pencil button and set **Corner radius**, in mm. This rounds every corner. Circles, open lines, text and pictures
 can't take a corner radius this way.
 
+Next to it, **Corners** chooses **Round** or **Cove**. A cove curves inward instead, as if a quarter circle were cut out
+of the corner; the radius is the cove's.
+
 **To round a single corner**, select the shape with the {{tools.select}} **Select** tool. A small dot sits just inside each corner:
 drag it inward. The corner becomes a true arc, and its radius shows as you drag, in steps of 0.1 mm. Hold **Alt**
 for a slower drag and finer steps. Drag the dot back out to the corner to make it sharp again.
+
+**To make a single cove**, hold **Shift** while you drag a corner's dot. Drag it again without Shift to make it round.
+On a shape whose **Corners** is set to **Cove**, it's the other way round: Shift-drag makes a single round corner.
 
 - It works on corners between two straight lines, also on imported art, turned shapes and open lines. For a shape in a group,
   [enter the group](#groups) first.
 - The arc can use as much of the two lines as the neighboring corners leave.
 - Rectangles, polygons, stars and other shapes with a **Corner radius** setting keep true arcs when you resize them.
-- Setting **Corner radius** with the pencil button gives all corners the same radius again.
+- Setting **Corner radius** with the pencil button gives all corners the same radius again, and choosing **Round** or
+  **Cove** there gives them all the same style.
 - No dots? Zoom in: they only show where the lines are long enough on screen.
 
 ### Freehand pen

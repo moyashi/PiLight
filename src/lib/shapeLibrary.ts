@@ -146,7 +146,7 @@ function raw(type: LibType, sides: number, inner: number): Path[] {
 }
 
 /** Library shape fitted to a box (mm), with optional rounded corners. */
-export function libraryPaths(type: LibType, x: number, y: number, w: number, h: number, sides: number, inner: number, radius: number, radii?: Record<number, number>): Path[] {
+export function libraryPaths(type: LibType, x: number, y: number, w: number, h: number, sides: number, inner: number, radius: number, radii?: Record<number, number>, cove = false, coves?: Record<number, boolean>): Path[] {
   const paths = raw(type, sides, inner);
   // normalize on the visible outline so the drawn box is the shape's real size
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -159,7 +159,7 @@ export function libraryPaths(type: LibType, x: number, y: number, w: number, h: 
     if (p.nodes) return withNodes(p.nodes.map((n) => ({ ...n, ...f(n), in: n.in && f(n.in), out: n.out && f(n.out) })), p.closed);
     const pts = p.pts.map(f);
     // fillets go on the outline only (e.g. not the gear's axle hole)
-    if (p.closed && i === 0 && libInfo(type)?.roundable) return roundPath({ closed: true, pts }, radius, radii);
+    if (p.closed && i === 0 && libInfo(type)?.roundable) return roundPath({ closed: true, pts }, radius, radii, cove, coves);
     return { closed: p.closed, pts };
   });
 }

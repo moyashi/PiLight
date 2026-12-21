@@ -10,7 +10,7 @@ import { libInfo } from "../lib/shapeLibrary";
 import { useStore } from "../lib/store";
 import type { ShapeSpec, VectorItem } from "../lib/types";
 import { t } from "../lib/i18n";
-import { Num } from "./fields";
+import { Num, Segmented } from "./fields";
 import { FloatPanel } from "./TextBadge";
 
 type View = { scale: number; ox: number; oy: number };
@@ -67,7 +67,10 @@ export function ShapeBadge({ view }: { view: View }) {
         <FloatPanel anchor={badge} onClose={() => setOpen(false)} className="text-options shape-options">
           <div className="shape-fields">
             {fields.radius && (
-              <Num label={t("Corner radius")} unit="mm" value={it.shape.radius} min={0} step={0.5} onChange={(radius) => updateShape(it.id, { radius })} />
+              <>
+                <Num label={t("Corner radius")} unit="mm" value={it.shape.radius} min={0} step={0.5} onChange={(radius) => updateShape(it.id, { radius })} />
+                <CornerStyle item={it} />
+              </>
             )}
             {fields.count && (
               <Num
@@ -85,5 +88,20 @@ export function ShapeBadge({ view }: { view: View }) {
         </FloatPanel>
       )}
     </>
+  );
+}
+
+/** Rounded corners or coves (the user, 2026-12-21): the radius and any single corners stay as they are. */
+export function CornerStyle({ item }: { item: VectorItem }) {
+  const cove = !!item.shape?.cove;
+  return (
+    <div className="field">
+      <span className="field-label">{t("Corners")}</span>
+      <Segmented<"round" | "cove">
+        value={cove ? "cove" : "round"}
+        onChange={(v) => updateShape(item.id, { cove: v === "cove" ? true : undefined })}
+        options={[["round", t("Round"), t("Corners curve outward")], ["cove", t("Cove"), t("Corners curve inward, as a quarter circle cut out")]]}
+      />
+    </div>
   );
 }

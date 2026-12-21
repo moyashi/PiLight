@@ -1,7 +1,7 @@
 // Rounding one corner of a shape by dragging it in (the user, 2026-12-16). Shapes with settings remember the corner's
 // radius (ShapeSpec.radii), so it stays a true arc when they're resized; any other outline gets the arc in its path.
-import { cornerArc, cornerCuts, nodesOf, pathHasCurves, segment, type CornerCut } from "./bezier";
-import { radiusCapable, shapePaths } from "./geom";
+import { cornerArc, cornerCuts, coveArc, nodesOf, pathHasCurves, segment, type CornerCut } from "./bezier";
+import { covesOf, radiusCapable, shapePaths } from "./geom";
 import { fromNodes } from "./actions/nodes";
 import { libInfo } from "./shapeLibrary";
 import type { CurveNode, Pt, VectorItem } from "./types";
@@ -15,6 +15,8 @@ export interface Corner extends Pick<CornerCut, "ux" | "uy" | "vx" | "vy" | "tan
   at: Pt;
   r: number;
   max: number;
+  /** a cove: its arc is a circle around the corner, so its middle is r in from the corner */
+  cove?: boolean;
 }
 
 /** Flatter than this is a point along a curve, not a corner. */
@@ -33,11 +35,13 @@ function find(it: VectorItem): Corner[] {
       if (p.nodes || (libInfo(s.type) && pi > 0)) return;
       const own: Record<number, number> = {};
       for (const [k, r] of Object.entries(s.radii ?? {})) if (k.startsWith(`${pi}:`)) own[Number(k.split(":")[1])] = r;
-      const cuts = cornerCuts(p.pts, p.closed, p.closed ? s.radius : 0, own), n = p.pts.length;
+      const coves = covesOf(s, pi) ?? {}, isCove = (i: number) => coves[i] ?? !!s.cove;
+      const cuts = cornerCuts(p.pts, p.closed, p.closed ? s.radius : 0, own, !!s.cove, coves), n = p.pts.length;
       cuts.forEach((c, i) => {
         if (!c || !turns(c.tanHalf)) return;
         const room = Math.min(c.la - (cuts[(i + n - 1) % n]?.t ?? 0), c.lb - (cuts[(i + 1) % n]?.t ?? 0));
-        out.push({ ...c, pi, i, nodes: 1, at: p.pts[i], r: c.t * c.tanHalf, max: room * c.tanHalf });
+        const k = isCove(i) ? 1 : c.tanHalf;
+        out.push({ ...c, pi, i, nodes: 1, at: p.pts[i], r: c.t * k, max: room * k, ...(isCove(i) ? { cove: true } : {}) });
       });
     });
     return out;
@@ -87,9 +91,14 @@ function arcCorner(a: CurveNode, b: CurveNode, u: Line, v: Line): Omit<Corner, "
   const tanHalf = Math.tan(Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) / 2);
   const c = { ux: u.x, uy: u.y, vx: v.x, vy: v.y, tanHalf };
   const at = { x: a.x - u.x * ta, y: a.y - u.y * ta };
-  const [m, w] = cornerArc(at, c, ta), near = 0.03 * ta + 1e-3;
-  if (!turns(tanHalf) || Math.hypot(m.out!.x - a.out.x, m.out!.y - a.out.y) > near || Math.hypot(w.in!.x - b.in.x, w.in!.y - b.in.y) > near) return null;
-  return { ...c, at, r: ta * tanHalf, max: (ta + Math.min(u.len, v.len)) * tanHalf };
+  if (!turns(tanHalf)) return null;
+  const near = 0.03 * ta + 1e-3;
+  const fits = ([m, w]: [CurveNode, CurveNode]) =>
+    Math.hypot(m.out!.x - a.out!.x, m.out!.y - a.out!.y) <= near && Math.hypot(w.in!.x - b.in!.x, w.in!.y - b.in!.y) <= near;
+  if (fits(cornerArc(at, c, ta))) return { ...c, at, r: ta * tanHalf, max: (ta + Math.min(u.len, v.len)) * tanHalf };
+  // a cove: a circle's arc around the corner, so it can be dragged again or turned back (the user, 2026-12-21)
+  if (fits(coveArc(at, c, ta))) return { ...c, at, r: ta, max: ta + Math.min(u.len, v.len), cove: true };
+  return null;
 }
 
 const found = new WeakMap<VectorItem, Corner[]>();
@@ -100,16 +109,28 @@ export function cornersOf(it: VectorItem): Corner[] {
   return c;
 }
 
-/** The shape with this one corner rounded (0: sharp again). */
+/** The corner as the other style would have it (Shift-drag; the user, 2026-12-21): the same room along the lines. */
+export function asStyle(c: Corner, cove: boolean): Corner {
+  if (!!c.cove === cove) return c;
+  const room = c.max / (c.cove ? 1 : c.tanHalf), k = cove ? 1 : c.tanHalf;
+  return { ...c, cove: cove || undefined, max: room * k };
+}
+
+/** The shape with this one corner rounded, or coved (0: sharp again). */
 export function roundCorner(it: VectorItem, c: Corner, radius: number): VectorItem {
   const r = Math.max(0, Math.min(radius, c.max));
   if (holds(it)) {
-    const shape = { ...it.shape!, radii: { ...it.shape!.radii, [`${c.pi}:${c.i}`]: r } };
+    const key = `${c.pi}:${c.i}`, s = it.shape!;
+    const coves = { ...s.coves };
+    if (!!c.cove === !!s.cove) delete coves[key];
+    else coves[key] = !!c.cove;
+    const shape = { ...s, radii: { ...s.radii, [key]: r }, coves: Object.keys(coves).length ? coves : undefined };
+    if (!shape.coves) delete shape.coves;
     return { ...it, shape, paths: shapePaths(shape) };
   }
   const { shape: _s, ...rest } = it;
   const p = it.paths[c.pi], ns = nodesOf(p), n = ns.length;
-  const now: CurveNode[] = r < 0.01 ? [{ x: c.at.x, y: c.at.y }] : cornerArc(c.at, c, r / c.tanHalf);
+  const now: CurveNode[] = r < 0.01 ? [{ x: c.at.x, y: c.at.y }] : c.cove ? coveArc(c.at, c, r) : cornerArc(c.at, c, r / c.tanHalf);
   const row = c.nodes === 2 && c.i === n - 1 ? [...ns.slice(1, -1), ...now] : [...ns.slice(0, c.i), ...now, ...ns.slice(c.i + c.nodes)];
   return { ...rest, paths: it.paths.map((q, k) => (k === c.pi ? fromNodes(row, p.closed) : q)) };
 }
@@ -117,7 +138,7 @@ export function roundCorner(it: VectorItem, c: Corner, radius: number): VectorIt
 /** Where a corner's handle is, in mm: `gap` inside the corner, sharp or rounded, so it moves just as far as the curve does. */
 export function handleOf(c: Corner, gap: number, r = c.r): Pt {
   const { x, y, sin } = middle(c);
-  const d = gap + r * (1 / sin - 1);
+  const d = gap + (c.cove ? r : r * (1 / sin - 1));
   return { x: c.at.x + x * d, y: c.at.y + y * d };
 }
 
@@ -125,7 +146,7 @@ export function handleOf(c: Corner, gap: number, r = c.r): Pt {
 export function radiusAt(c: Corner, p: Pt, gap: number): number {
   const { x, y, sin } = middle(c);
   const d = (p.x - c.at.x) * x + (p.y - c.at.y) * y;
-  return d <= gap ? 0 : Math.min(c.max, (d - gap) / (1 / sin - 1));
+  return d <= gap ? 0 : Math.min(c.max, (d - gap) / (c.cove ? 1 : 1 / sin - 1));
 }
 
 const middle = (c: Corner) => {

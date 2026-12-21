@@ -38,7 +38,7 @@ import { isIn, levelOf, pathTo, unitOf } from "../lib/groups";
 import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
-import { cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
+import { asStyle, cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
 import { attach, freeEnds, mergesWith, pullTo, strokePath } from "../lib/freehand";
 import { eraseAlong, erasedItems, resizeEraser } from "../lib/actions/erase";
 import { libInfo } from "../lib/shapeLibrary";
@@ -62,7 +62,7 @@ type Drag =
   | { kind: "handleMove"; before: Doc; id: string; pi: number; ki: number; which: "in" | "out"; moved: boolean }
   | { kind: "nodeMarquee"; start: Pt; cur: Pt; add: boolean }
   | { kind: "measure" }
-  | { kind: "corner"; before: Doc; it: VectorItem; corner: Corner; at: Pt; last: Pt; r: number; moved: boolean }
+  | { kind: "corner"; before: Doc; it: VectorItem; corner: Corner; at: Pt; last: Pt; r: number; moved: boolean; cove?: boolean }
 
 type Guide = { axis: "x" | "y"; at: number };
 
@@ -353,6 +353,33 @@ export function DesignCanvas() {
     const units = getState().units;
     const rs = rulerSteps(s, units);
     const minor = Math.max(rs.minor, units === "in" ? 25.4 / 8 : 10);
+    // a fine grid, 1 mm (1/16 in), when zoomed in far enough to see it: it fades in between 5 and 12 px apart, so it never
+    // turns the bed gray (the user, 2026-12-21). Only the part on screen is drawn.
+    const fine = units === "in" ? 25.4 / 16 : 1;
+    const finePx = fine * s;
+    if (getPrefs().showGrid && finePx >= 5) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (finePx - 5) / 7) * 0.7;
+      ctx.strokeStyle = col("--grid");
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const W = size.w, H = size.h;
+      const x0 = Math.max(0, Math.floor(-view.ox / s / fine)), x1 = Math.min(Math.floor(bedW / fine), Math.ceil((W - view.ox) / s / fine));
+      for (let i = x0; i <= x1; i++) {
+        if (Math.abs((i * fine) / minor - Math.round((i * fine) / minor)) < 1e-6) continue; // a grid line is drawn there
+        const x = Math.round(view.ox + i * fine * s) + 0.5;
+        ctx.moveTo(x, view.oy); ctx.lineTo(x, view.oy + bedH * s);
+      }
+      // measured up from the lower-left origin, as the grid is
+      const y0 = Math.max(0, Math.floor((bedH * s + view.oy - H) / s / fine)), y1 = Math.min(Math.floor(bedH / fine), Math.ceil((bedH * s + view.oy) / s / fine));
+      for (let i = y0; i <= y1; i++) {
+        if (Math.abs((i * fine) / minor - Math.round((i * fine) / minor)) < 1e-6) continue;
+        const y = Math.round(view.oy + (bedH - i * fine) * s) + 0.5;
+        ctx.moveTo(view.ox, y); ctx.lineTo(view.ox + bedW * s, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     for (let i = 0, mm = 0; getPrefs().showGrid && mm <= Math.max(bedW, bedH) + 1e-6; i++, mm = i * minor) {
       const major = Math.abs(mm / rs.major - Math.round(mm / rs.major)) < 1e-6;
       ctx.strokeStyle = major ? col("--grid-major") : col("--grid");
@@ -687,7 +714,7 @@ export function DesignCanvas() {
     // a dot inside each corner, to drag for that corner's radius
     const turning = drag.current?.kind === "corner" ? drag.current : null;
     const over = turning ? null : cursor && cornerAt(cursor);
-    for (const c of turning ? [turning.corner] : roundable()) {
+    for (const c of turning ? [asStyle(turning.corner, turning.cove ?? !!turning.corner.cove)] : roundable()) {
       const v = toPx(handleOf(c, CORNER_GAP / view.scale, turning?.r));
       const on = !!turning || c === over;
       ctx.beginPath(); ctx.arc(v.x, v.y, on ? 5 : 4, 0, Math.PI * 2);
@@ -1278,7 +1305,8 @@ export function DesignCanvas() {
       drag.current = { kind: "scale", handle: h, start: p, before: doc, box: b, ids: sel, anchor: anchorOf(its) ?? loadAnchor() };
       return;
     }
-    const corner = e.shiftKey ? null : cornerAt(p);
+    // a Shift-click on a corner dot grabs it (Shift-drag makes a cove), it doesn't add to the selection
+    const corner = cornerAt(p);
     if (corner) {
       const at = handleOf(corner, CORNER_GAP / view.scale);
       drag.current = { kind: "corner", before: doc, it: doc.items.find((i) => i.id === sel[0]) as VectorItem, corner, at, last: p, r: corner.r, moved: false };
@@ -1347,10 +1375,16 @@ export function DesignCanvas() {
       const slow = e.altKey ? 0.1 : 1;
       d.at = { x: d.at.x + (p.x - d.last.x) * slow, y: d.at.y + (p.y - d.last.y) * slow };
       d.last = p;
-      const r = radiusAt(d.corner, d.at, CORNER_GAP / view.scale);
-      d.r = r >= d.corner.max ? r : Math.min(d.corner.max, Math.round(r / step) * step);
-      d.moved ||= Math.abs(d.r - d.corner.r) > 1e-6;
-      if (d.moved) preview({ ...d.before, items: d.before.items.map((it) => (it.id === d.it.id ? roundCorner(d.it, d.corner, d.r) : it)) });
+      // Shift while dragging: this one corner in the other style, a cove instead of round (the user, 2026-12-21)
+      // the key gives the other style than the shape's own (round, or Cove in its settings); without it, the shape's own
+      const flip = e.shiftKey, own = !!d.it.shape?.cove;
+      const c = asStyle(d.corner, flip ? !own : own);
+      const was = d.cove ?? !!d.corner.cove;
+      d.cove = !!c.cove;
+      const r = radiusAt(c, d.at, CORNER_GAP / view.scale);
+      d.r = r >= c.max ? r : Math.min(c.max, Math.round(r / step) * step);
+      d.moved ||= Math.abs(d.r - d.corner.r) > 1e-6 || was !== d.cove;
+      if (d.moved) preview({ ...d.before, items: d.before.items.map((it) => (it.id === d.it.id ? roundCorner(d.it, c, d.r) : it)) });
       force((n) => n + 1);
     } else if (d.kind === "scale") {
       // the toolbar's closed lock keeps the proportions, and so does Shift with it open (resizeBy, anchor.ts)

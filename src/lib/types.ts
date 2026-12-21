@@ -179,6 +179,11 @@ export interface ShapeSpec {
   radius: number;
   /** corners with a radius of their own, mm, by "path:point" of the sharp outline (lib/corners.ts) */
   radii?: Record<string, number>;
+  /** corners cut in as coves (a quarter circle around the corner, curving inward) instead of rounded (the user,
+   *  2026-12-21); the radius is the cove's */
+  cove?: boolean;
+  /** single corners in the other style than `cove` (true: a cove), by "path:point" like radii (Shift-drag a corner) */
+  coves?: Record<string, boolean>;
   /** polygon sides / star points */
   sides: number;
   /** star inner radius ratio 0.1..0.95 */

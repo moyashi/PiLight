@@ -148,9 +148,15 @@ export function radiiOf(s: ShapeSpec, pi: number): Record<number, number> | unde
   return own.length ? Object.fromEntries(own) : undefined;
 }
 
+/** The corners of one of a shape's outlines in the other style (cove or round), by point. */
+export function covesOf(s: ShapeSpec, pi: number): Record<number, boolean> | undefined {
+  const own = Object.entries(s.coves ?? {}).flatMap(([k, c]) => { const [p, i] = k.split(":").map(Number); return p === pi ? [[i, c]] : []; });
+  return own.length ? Object.fromEntries(own) : undefined;
+}
+
 export function shapePaths(s: ShapeSpec): Path[] {
   const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
-  const round = (p: Path, pi = 0): Path => roundPath(p, s.radius, radiiOf(s, pi));
+  const round = (p: Path, pi = 0): Path => roundPath(p, s.radius, radiiOf(s, pi), !!s.cove, covesOf(s, pi));
   switch (s.type) {
     case "rect": return [round(rectPath(s.x, s.y, s.w, s.h), 0)];
     case "ellipse": return [ellipsePath(cx, cy, s.w / 2, s.h / 2)];
@@ -159,7 +165,7 @@ export function shapePaths(s: ShapeSpec): Path[] {
     case "path":
       return (s.base ?? []).map((p, pi) => round({ closed: p.closed, pts: p.pts.map((q) => ({ x: s.x + q.x * s.w, y: s.y + q.y * s.h })) }, pi));
     default:
-      return libraryPaths(s.type, s.x, s.y, s.w, s.h, s.sides, s.inner, s.radius, radiiOf(s, 0));
+      return libraryPaths(s.type, s.x, s.y, s.w, s.h, s.sides, s.inner, s.radius, radiiOf(s, 0), !!s.cove, covesOf(s, 0));
   }
 }
 

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { BarcodeEditor } from "./BarcodeTool";
 import { useStore } from "../lib/store";
 import { updateShape, countRange } from "../lib/actions";
-import { shapeFields } from "./ShapeBadge";
+import { CornerStyle, shapeFields } from "./ShapeBadge";
 import { setState } from "../lib/store";
 import type { Item, VectorItem } from "../lib/types";
 import { Num } from "./fields";
@@ -22,6 +22,7 @@ export function ShapeEditor({ item }: { item: VectorItem }) {
       <div className="mini-title">{f.name}</div>
       <div className="grid2">
         {f.radius && <Num label={t("Corner radius")} unit="mm" value={sh.radius} min={0} step={0.5} onChange={(radius) => updateShape(item.id, { radius })} />}
+        {f.radius && <CornerStyle item={item} />}
         {f.count && <Num label={f.count} value={sh.sides} {...countRange(sh.type)} step={1} onChange={(v) => updateShape(item.id, { sides: Math.round(v) })} />}
         {f.inner && (
           <Num label={f.inner} unit="%" value={Math.round(sh.inner * 100)} min={5} max={95} step={5} onChange={(v) => updateShape(item.id, { inner: v / 100 })} />

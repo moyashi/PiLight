@@ -430,6 +430,8 @@ export function updateShape(id: string, patch: Partial<ShapeSpec>) {
     const shape = { ...it.shape, ...patch };
     // one radius for all corners replaces the single ones; with another number of sides they'd be other corners
     if (patch.radius !== undefined || (patch.sides !== undefined && patch.sides !== it.shape.sides)) delete shape.radii;
+    // all corners one style: single coves (Shift-drag) go too; with another number of sides they'd be other corners
+    if ("cove" in patch || (patch.sides !== undefined && patch.sides !== it.shape.sides)) delete shape.coves;
     shape.radius = Math.max(0, shape.type === "rect" ? Math.min(shape.radius, shape.w / 2, shape.h / 2) : shape.radius);
     return { ...it, shape, paths: shapePaths(shape) };
   });
