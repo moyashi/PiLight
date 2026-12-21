@@ -129,8 +129,8 @@ of the corner; the radius is the cove's.
 drag it inward. The corner becomes a true arc, and its radius shows as you drag, in steps of 0.1 mm. Hold **Alt**
 for a slower drag and finer steps. Drag the dot back out to the corner to make it sharp again.
 
-**To make a single cove**, hold **Shift** while you drag a corner's dot. Drag it again without Shift to make it round.
-On a shape whose **Corners** is set to **Cove**, it's the other way round: Shift-drag makes a single round corner.
+**To make a single cove**, hold **Shift** while you drag a corner's dot. A drag without Shift always makes it round,
+also on a shape whose **Corners** is set to **Cove**.
 
 - It works on corners between two straight lines, also on imported art, turned shapes and open lines. For a shape in a group,
   [enter the group](#groups) first.

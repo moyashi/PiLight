@@ -1376,9 +1376,8 @@ export function DesignCanvas() {
       d.at = { x: d.at.x + (p.x - d.last.x) * slow, y: d.at.y + (p.y - d.last.y) * slow };
       d.last = p;
       // Shift while dragging: this one corner in the other style, a cove instead of round (the user, 2026-12-21)
-      // the key gives the other style than the shape's own (round, or Cove in its settings); without it, the shape's own
-      const flip = e.shiftKey, own = !!d.it.shape?.cove;
-      const c = asStyle(d.corner, flip ? !own : own);
+      // with Shift a cove, without it round, whatever the corner or the shape was before (the user, 2026-12-21)
+      const c = asStyle(d.corner, e.shiftKey);
       const was = d.cove ?? !!d.corner.cove;
       d.cove = !!c.cove;
       const r = radiusAt(c, d.at, CORNER_GAP / view.scale);

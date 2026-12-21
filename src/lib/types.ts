@@ -182,7 +182,7 @@ export interface ShapeSpec {
   /** corners cut in as coves (a quarter circle around the corner, curving inward) instead of rounded (the user,
    *  2026-12-21); the radius is the cove's */
   cove?: boolean;
-  /** single corners in the other style than `cove` (true: a cove), by "path:point" like radii (Shift-drag a corner) */
+  /** single corners in the other style than `cove` (true: a cove), by "path:point" like radii (Shift-drag a corner: cove; plain drag: round) */
   coves?: Record<string, boolean>;
   /** polygon sides / star points */
   sides: number;
