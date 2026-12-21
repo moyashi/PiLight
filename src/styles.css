@@ -280,8 +280,8 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
   background: var(--panel); border: 1px solid var(--line);
 }
 .canvas-foot .page-current { height: 28px; }
-/* the page list and name box open upward from the bottom */
-.canvas-foot .page-list, .canvas-foot .tb-pop { top: auto; bottom: calc(100% + 6px); }
+/* the page name box opens upward from the bottom */
+.canvas-foot .tb-pop { top: auto; bottom: calc(100% + 6px); }
 .canvas-foot .tb-name { left: 0; right: auto; }
 .canvas-hud {
   font-size: 11px; color: var(--muted); align-self: stretch; display: flex; align-items: center;
@@ -1003,31 +1003,14 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tb-name { right: 0; left: auto; width: 230px; }
 .tb-name .field-input { width: auto; }
 
-/* pages pulldown with thumbnails */
-.page-pick { position: relative; }
+/* pages: ‹ name › */
 .page-current {
-  display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 8px 0 4px; cursor: pointer; min-width: 170px;
+  display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; cursor: default; min-width: 140px;
   background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 7px; font-size: 12px;
 }
-.page-current:hover, .page-current.on { border-color: var(--accent); }
 .page-name { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .page-count { color: var(--muted); font-size: 10px; }
-.page-current .caret { color: var(--muted); font-size: 10px; }
-.page-thumb { flex: none; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
-.page-list {
-  position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: 290px; max-height: 420px; overflow-y: auto; padding: 5px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 12px 32px var(--shadow);
-  display: flex; flex-direction: column; gap: 2px;
-}
-.page-row { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
-.page-row:hover { background: var(--panel-2); }
-.page-row.on { background: var(--panel-2); border-color: var(--sel-line); }
-.page-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.page-row-text b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.page-row-text em { font-style: normal; font-size: 10px; color: var(--muted); }
-.page-rename { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px 6px; border-radius: 5px; visibility: hidden; }
-.page-row:hover .page-rename { visibility: visible; }
-.page-rename:hover { color: var(--text); background: var(--bg); }
+.page-step { font-size: 18px; line-height: 1; min-width: 26px; }
 
 /* the logo leads the first toolbar row; the job time ends it */
 .tb-lead { display: flex; align-items: center; padding: 0 10px 0 8px; margin-right: 6px; border-right: 1px solid var(--line); }

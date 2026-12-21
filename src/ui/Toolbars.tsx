@@ -22,7 +22,6 @@ import { Num, Toggle } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 import { useKeyTip } from "./keyTip";
 import { usePrefs } from "../lib/prefs";
-import { PageThumb } from "./PageThumb";
 import { upY } from "../lib/coords";
 import { fmtLen } from "../lib/units";
 import { OffsetForm } from "./OffsetDialog";
@@ -197,21 +196,7 @@ export function PagesBar() {
   const pageId = useStore((s) => s.pageId);
   const [naming, setNaming] = useState<null | { mode: "add" | "duplicate" | "rename"; id: string; name: string }>(null);
   const current = pages.find((p) => p.id === pageId)!;
-  const liveDoc = useStore((s) => s.doc);
-  const machine = useStore((s) => s.machine);
-  const { w: bedW, h: bedH } = workArea(machine);
-  // the open page's design is the live one; the others are stored on their page
-  const docOf = (p: Page) => (p.id === pageId ? liveDoc : p.doc);
-  const [listOpen, setListOpen] = useState(false);
-  const pickRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!listOpen) return;
-    const close = (e: MouseEvent) => { if (!pickRef.current?.contains(e.target as Node)) setListOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setListOpen(false); };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
-  }, [listOpen]);
+  const at = pages.indexOf(current);
   const unique = (base: string) => {
     if (!pages.some((p) => p.name === base)) return base;
     for (let n = 2; ; n++) if (!pages.some((p) => p.name === `${base} ${n}`)) return `${base} ${n}`;
@@ -234,46 +219,17 @@ export function PagesBar() {
   };
   return (
     <div className="tb-pages">
-      <div className="page-pick" ref={pickRef}>
-        <button
-          className={`page-current ${listOpen ? "on" : ""}`}
-          title={t("Pages: click to pick a page · double-click to rename this one")}
-          onClick={() => setListOpen(!listOpen)}
-          onDoubleClick={() => { setListOpen(false); setNaming({ mode: "rename", id: current.id, name: current.name }); }}
-        >
-          <PageThumb doc={docOf(current)} bedW={bedW} bedH={bedH} size={26} />
-          <span className="page-name">{current.name}</span>
-          <span className="page-count">{pages.indexOf(current) + 1}/{pages.length}</span>
-          <span className="caret">▾</span>
-        </button>
-        {listOpen && (
-          <div className="page-list">
-            {pages.map((p, i) => (
-              <div
-                key={p.id}
-                role="button"
-                className={`page-row ${p.id === pageId ? "on" : ""}`}
-                title={t("Click to edit this page · double-click to rename")}
-                onClick={() => { switchPage(p.id); setListOpen(false); }}
-                onDoubleClick={() => { setListOpen(false); setNaming({ mode: "rename", id: p.id, name: p.name }); }}
-              >
-                <PageThumb doc={docOf(p)} bedW={bedW} bedH={bedH} size={44} />
-                <span className="page-row-text">
-                  <b>{p.name}</b>
-                  <em>{docOf(p).items.length === 1 ? t("Page {n} · {count} object", { n: i + 1, count: 1 }) : t("Page {n} · {count} objects", { n: i + 1, count: docOf(p).items.length })}</em>
-                </span>
-                <button
-                  className="page-rename"
-                  title={t("Rename")}
-                  onClick={(e) => { e.stopPropagation(); setListOpen(false); setNaming({ mode: "rename", id: p.id, name: p.name }); }}
-                >
-                  ✎
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* arrows either side of the page, not a list (the user, 2026-12-21) */}
+      <button className="tb-btn page-step" title={t("Previous page")} disabled={at === 0} onClick={() => switchPage(pages[at - 1].id)}>‹</button>
+      <div
+        className="page-current"
+        title={t("Page {n} of {count} · double-click to rename", { n: at + 1, count: pages.length })}
+        onDoubleClick={() => setNaming({ mode: "rename", id: current.id, name: current.name })}
+      >
+        <span className="page-name">{current.name}</span>
+        <span className="page-count">{at + 1}/{pages.length}</span>
       </div>
+      <button className="tb-btn page-step" title={t("Next page")} disabled={at === pages.length - 1} onClick={() => switchPage(pages[at + 1].id)}>›</button>
       <span className="tb-sep" />
       <button className="tb-btn" title={t("Rename this page")} onClick={() => setNaming({ mode: "rename", id: current.id, name: current.name })}>
         <MenuIcon id="page.rename" />

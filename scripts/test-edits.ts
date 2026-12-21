@@ -846,6 +846,9 @@ function check(ok: unknown, what: string) {
     const { parseLbrn } = await import("../src/lib/lbrn");
     const lp = parseLbrn(`<LightBurnProject><CutSetting type="Cut"><index Value="0"/></CutSetting><CutSetting type="Tool"><index Value="30"/><name Value="T1"/><tabsEnabled Value="1"/><SubLayer type="Cut" index="1"/></CutSetting><CutSetting type="Cut"><index Value="31"/></CutSetting></LightBurnProject>`);
     check(lp.layers.map((l) => `${l.settings.name} ${l.settings.mode} ${l.settings.color} ${l.subs.length}`).join() === "C00 line #000000 0,T1 tool #f36926 0,T2 tool #0c96d9 0", "LightBurn's tool layers come in as Tool layers");
+    // LightBurn 2.2's pages: the first page's shapes at the top, each further page a group with SubType "Page"
+    const pg = parseLbrn(`<LightBurnProject CurrentPage="1" Page0Name="Front"><CutSetting type="Cut"><index Value="0"/></CutSetting><Shape Type="Rect" CutIndex="0" W="10" H="10" Cr="0"><XForm>1 0 0 1 20 20</XForm></Shape><Shape Type="Group" SubType="Page" Name="Back"><XForm>1 0 0 1 0 0</XForm><Children><Shape Type="Ellipse" CutIndex="0" Rx="5" Ry="5"><XForm>1 0 0 1 20 20</XForm></Shape></Children></Shape></LightBurnProject>`);
+    check(pg.pages.join() === "Front,Back" && pg.currentPage === 1 && pg.items.map((i) => `${i.page ?? 0}${i.name}`).join() === "0Rectangle,1Circle", "LightBurn pages stay pages, with their names (not one group)");
   }
 
   // pictures come in as they are (issue 67)

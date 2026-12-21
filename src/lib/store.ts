@@ -575,7 +575,7 @@ export function addPage(name: string, doc: Doc) {
 }
 
 /** Put pages in after the current one, without going to them. */
-function insertPages(added: Page[]) {
+export function insertPages(added: Page[]) {
   const pages = allPages();
   pages.splice(pages.findIndex((p) => p.id === state.pageId) + 1, 0, ...added);
   setState({ pages, dirty: true });

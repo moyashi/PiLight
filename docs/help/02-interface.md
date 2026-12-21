@@ -106,8 +106,8 @@ When the work area is empty, it reminds you how to start: draw with the tools on
 A project can hold several *pages*: separate designs that share one file, for example the front and back of a
 sign, or a set of parts for different materials. The **Pages** bar sits at the bottom left of the work area.
 
-- Click the current page's name (with its small picture) to see every page and pick another one.
-- Double-click a page's name to rename it, or use the {{page.rename}} pencil button.
+- The arrows **‹** and **›** on either side of the page name go to the previous and next page.
+- Double-click the page's name to rename it, or use the {{page.rename}} pencil button.
 - The buttons beside it {{page.add}} **add** a page (it starts empty, with this page's layer settings),
   {{page.duplicate}} **duplicate** this page, and {{page.remove}} **remove** this page. The last page can't be removed.
 

@@ -8,7 +8,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { isToolCut, lbColor, lbName, lbrnPlace, parseLbrn, type LbBarcode, type LbProject } from "../lbrn";
 import { BAR_NAMES, defaultBarcode, is2dBarcode } from "./text";
-import { commit, getState, makeLayer, newId, newPageId, resetHistory, setPages, setState, toast } from "../store";
+import { commit, getState, insertPages, makeLayer, newId, newPageId, resetHistory, setPages, setState, toast, type Page } from "../store";
 import type { BarcodeSpec, Doc, ImageItem, Item, Layer, Pt, VectorItem } from "../types";
 import { translate } from "../geom";
 import { cacheImage } from "./importing";
@@ -126,22 +126,38 @@ async function read(path: string) {
   return { name, p: parseLbrn(await api.readText(path)) };
 }
 
-/** File ▸ Open: the LightBurn project becomes a new, unsaved design with just its layers. */
+/** The objects on one of the project's pages (LightBurn 2.2; page 0 holds everything from older files). */
+const onPage = (p: LbProject, page: number): LbProject => ({ ...p, items: p.items.filter((i) => (i.page ?? 0) === page) });
+
+/** A PiLight page for each of the project's pages after `from`, each with the project's layers (LightBurn shares them). */
+async function pagesFrom(p: LbProject, from: number, at: Pt): Promise<{ pages: Page[]; items: Item[] }> {
+  const pages: Page[] = [], all: Item[] = [];
+  for (let k = from; k < p.pages.length; k++) {
+    const layers = layersOf(p, []);
+    const items = await itemsOf(onPage(p, k), layers, at);
+    all.push(...items);
+    pages.push({ id: newPageId(), name: p.pages[k], doc: { layers: layers.size ? [...layers.values()] : [makeLayer(0, { name: "Cut" })], items } });
+  }
+  return { pages, items: all };
+}
+
+/** File ▸ Open: the LightBurn project becomes a new, unsaved design with just its layers, and its pages. */
 export async function openLightBurn(path: string) {
   try {
     if (getState().dirty && getState().doc.items.length && !(await ask(t("Discard unsaved changes?"), { title: t("Open LightBurn Project"), kind: "warning" }))) return;
     const { name, p } = await read(path);
-    const layers = layersOf(p, []);
     const at = placing(p);
-    const items = await itemsOf(p, layers, at);
-    const doc: Doc = { layers: layers.size ? [...layers.values()] : [makeLayer(0, { name: "Cut" })], items };
+    const { pages, items } = await pagesFrom(p, 0, at);
+    // one page: named after the file, as before
+    if (pages.length === 1) pages[0].name = name.replace(/\.lbrn2?$/i, "");
+    const layers = pages[0].doc.layers.length;
     resetHistory();
     clearAutosave();
-    setPages([{ id: newPageId(), name: name.replace(/\.lbrn2?$/i, ""), doc }], "");
+    setPages(pages, pages[p.currentPage]?.id ?? pages[0].id);
     // not a PiLight file: Save asks where to keep it
     setState({ projectPath: null, dirty: true, series: { kind: "idle" } });
     addRecent(path);
-    toast(summary(name, p, layers.size, items, at.centered));
+    toast(summary(name, p, layers, items, at.centered));
   } catch (e) {
     toast(t("Could not open {v}: {v2}", { v: String(path.split(/[\\/]/).pop()), v2: String(e instanceof Error ? e.message : e) }), "error");
   }
@@ -154,14 +170,17 @@ export async function importLightBurn(path: string) {
     const doc = getState().doc;
     const layers = layersOf(p, doc.layers);
     const at = placing(p);
-    const items = await itemsOf(p, layers, at);
-    if (!items.length) return toast(t("{name} has nothing PiLight can place. {v}", { name: String(name), v: String(p.warnings.join(" · ")) }), "error");
+    // the first page onto this one; LightBurn 2.2's further pages become pages after it
+    const items = await itemsOf(onPage(p, 0), layers, at);
+    const more = await pagesFrom(p, 1, at);
+    if (!items.length && !more.items.length) return toast(t("{name} has nothing PiLight can place. {v}", { name: String(name), v: String(p.warnings.join(" · ")) }), "error");
     // only the layers something is on
     const used = new Set(items.map((i) => i.layerId));
     const added = [...layers.values()].filter((l) => used.has(l.id));
     // one undo step for the lot
     commit({ ...doc, layers: [...doc.layers, ...added], items: [...doc.items, ...items] }, { selection: items.map((i) => i.id) });
-    toast(summary(name, p, added.length, items, at.centered));
+    if (more.pages.length) insertPages(more.pages);
+    toast(summary(name, p, added.length, [...items, ...more.items], at.centered) + (more.pages.length ? ` · ${more.pages.length === 1 ? t("1 more page added after this one") : t("{n} more pages added after this one", { n: more.pages.length })}` : ""));
   } catch (e) {
     toast(t("Could not import {v}: {v2}", { v: String(path.split(/[\\/]/).pop()), v2: String(e instanceof Error ? e.message : e) }), "error");
   }

@@ -190,3 +190,10 @@ export async function importDialog() {
   if (!r) return;
   for (const p of Array.isArray(r) ? r : [r]) await importFile(p);
 }
+
+/** File ▸ Import LightBurn Project… (the user, 2026-12-21): only LightBurn files, their layers and pages added. */
+export async function importLightBurnDialog() {
+  const r = await open({ multiple: true, filters: [{ name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] }] });
+  if (!r) return;
+  for (const p of Array.isArray(r) ? r : [r]) await importFile(p);
+}
