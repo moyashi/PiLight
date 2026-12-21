@@ -2,12 +2,12 @@
 import { connectionOf, realLink } from "../connKinds";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open, save, ask } from "@tauri-apps/plugin-dialog";
+import { open, save, ask, message } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { syncLanguageMenu, t } from "../i18n";
 import { getPrefs, setPrefs } from "../prefs";
 import { ownIds, addTab, defaultDoc, freshTab, getState, holdTab, inTab, makeLayer, resetHistory, setState, switchTab, toast, allPages, newPageId, setPages, type ConnKind } from "../store";
-import { tabForOpening, tabLabels, type TabLabel } from "../tabs";
+import { goToTab, tabForOpening, tabLabels, type TabLabel } from "../tabs";
 import type { Doc, ImageItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
 import { isLightBurnFile, openLightBurn } from "./lightburn";
@@ -39,17 +39,35 @@ export async function newProject() {
   setState({ projectPath: null, dirty: false, series: { kind: "idle" } });
 }
 
-export async function saveProject(as = false) {
+/** Save the design (false: not saved, e.g. the file dialog was cancelled). */
+export async function saveProject(as = false): Promise<boolean> {
   let path = getState().projectPath;
   if (!path || as) {
     path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: "Untitled.pilight" });
-    if (!path) return;
+    if (!path) return false;
   }
   await api.writeText(path, JSON.stringify(projectFile()));
   setState({ projectPath: path, dirty: false });
   addRecent(path);
   clearAutosave();
   toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
+  return true;
+}
+
+/** Unsaved work in these tabs: Save (each in turn, then go on), go on without saving (`dropLabel`), or Keep editing.
+ *  True to go on (the user, 2026-12-21: a Save button when closing, not just discard or cancel). */
+export async function saveOrDrop(text: string, tabs: string[], saveLabel: string, dropLabel: string): Promise<boolean> {
+  const keep = t("Keep editing");
+  const r = await message(text, { title: t("Unsaved changes"), kind: "warning", buttons: { yes: saveLabel, no: dropLabel, cancel: keep } });
+  if (r === dropLabel || r === "No") return true;
+  if (r !== saveLabel && r !== "Yes") return false;
+  const back = getState().tabId;
+  for (const id of tabs) {
+    if (id !== getState().tabId && !goToTab(id)) return false;
+    if (!(await saveProject())) return false;
+  }
+  if (getState().tabId !== back) goToTab(back);
+  return true;
 }
 
 /** The current design as a project file (images embedded). */
@@ -188,16 +206,13 @@ export async function requestClose() {
   if (!(await leaveJobs(labels))) return;
   const unsaved = labels.filter((l) => l.dirty);
   if (unsaved.length) {
-    const leave = await ask(
+    const leave = await saveOrDrop(
       unsaved.length === 1 && labels.length === 1
-        ? t("You have unsaved changes. Close without saving them?")
-        : t("Unsaved changes in: {tabs}. Close without saving them?", { tabs: unsaved.map((l) => l.file).join(", ") }),
-      {
-        title: t("Unsaved changes"),
-        kind: "warning",
-        okLabel: t("Close without saving"),
-        cancelLabel: t("Keep editing"),
-      },
+        ? t("You have unsaved changes.")
+        : t("Unsaved changes in: {tabs}.", { tabs: unsaved.map((l) => l.file).join(", ") }),
+      unsaved.map((l) => l.id),
+      t("Save and close"),
+      t("Close without saving"),
     );
     if (!leave) return;
   }
@@ -208,13 +223,9 @@ export async function requestClose() {
 /** Restart PiLight (a new language shows from the start), asking first if there's unsaved work. */
 export async function requestRestart() {
   if (!(await leaveJobs(tabLabels()))) return;
-  if (tabLabels().some((l) => l.dirty)) {
-    const go = await ask(t("You have unsaved changes. Restart without saving them?"), {
-      title: t("Unsaved changes"),
-      kind: "warning",
-      okLabel: t("Restart without saving"),
-      cancelLabel: t("Keep editing"),
-    });
+  const unsaved = tabLabels().filter((l) => l.dirty);
+  if (unsaved.length) {
+    const go = await saveOrDrop(t("You have unsaved changes."), unsaved.map((l) => l.id), t("Save and restart"), t("Restart without saving"));
     if (!go) return;
   }
   await sessionOnQuit();
