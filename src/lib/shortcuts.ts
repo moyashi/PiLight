@@ -233,11 +233,29 @@ const CODE_KEYS: Record<string, string> = {
   End: "End", PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert",
 };
 
-/** A key press as a shortcut ("CmdOrCtrl+Shift+K"), by the key's place on the keyboard (so ⌥ + a letter on a Mac is
- *  still that letter); null for a modifier on its own or a key PiLight can't name. */
-export function accelFromEvent(e: Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">, mac = isMac): string | null {
+// The letters of the keyboard layout in use, by key place ("KeyQ" → "a" on AZERTY), where the system tells it
+// (Windows and Linux; not macOS). Read again when PiLight comes to the front, in case the layout was switched.
+let layout: Map<string, string> | null = null;
+const readLayout = () => {
+  const kb = (typeof navigator !== "undefined" ? (navigator as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard : undefined);
+  kb?.getLayoutMap?.().then((m) => { layout = m; }).catch(() => {});
+};
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") { readLayout(); window.addEventListener("focus", readLayout); }
+
+/** The letter a key types in the layout in use (the user, 2026-12-21, PiLight#119: AZERTY keyboards got QWERTY letters):
+ *  the typed letter when it is one (A–Z), else the layout's letter at that place, else the key's QWERTY name. */
+function letterOf(e: { code: string; key?: string }): string | null {
+  if (e.key && /^[a-z]$/i.test(e.key)) return e.key.toUpperCase();
+  const l = layout?.get(e.code);
+  if (l && /^[a-z]$/i.test(l)) return l.toUpperCase();
+  return /^Key[A-Z]$/.test(e.code) ? e.code[3] : null;
+}
+
+/** A key press as a shortcut ("CmdOrCtrl+Shift+K"): letters as the keyboard layout names them (an AZERTY A is A), and
+ *  ⌥ + a letter on a Mac still that letter; null for a modifier on its own or a key PiLight can't name. */
+export function accelFromEvent(e: Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> & { key?: string }, mac = isMac): string | null {
   const c = e.code;
-  const key = /^Key[A-Z]$/.test(c) ? c[3] : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? c[6] : /^F\d{1,2}$/.test(c) ? c : CODE_KEYS[c];
+  const key = /^Key[A-Z]$/.test(c) ? letterOf(e) : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? c[6] : /^F\d{1,2}$/.test(c) ? c : CODE_KEYS[c];
   if (!key) return null;
   if (!mac && e.metaKey) return null; // the Windows key is the system's
   const mods = [mac && e.ctrlKey && "Ctrl", (mac ? e.metaKey : e.ctrlKey) && "CmdOrCtrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);

@@ -388,6 +388,8 @@ function check(ok: unknown, what: string) {
     check(sc.accelFromEvent(ev("KeyK", { metaKey: true, shiftKey: true }), true) === "CmdOrCtrl+Shift+K", "⇧⌘K reads as CmdOrCtrl+Shift+K");
     check(sc.accelFromEvent(ev("KeyE", { altKey: true }), true) === "Alt+E", "⌥E reads as Alt+E (not the accent it types)");
     check(sc.accelFromEvent(ev("ShiftLeft", { shiftKey: true }), true) === null, "a modifier on its own isn't a key");
+    check(sc.accelFromEvent({ ...ev("KeyQ", { ctrlKey: true }), key: "a" }, false) === "CmdOrCtrl+A", "an AZERTY A is A, not Q (PiLight#119)");
+    check(sc.accelFromEvent({ ...ev("KeyW", {}), key: "z" }, false) === "Z" && sc.accelFromEvent({ ...ev("KeyQ", {}), key: "ф" }, false) === "Q", "a layout's own letter; a letter that isn't A–Z keeps the key's place");
     check(sc.normAccel("Cmd+Shift+z", true) === "CmdOrCtrl+Shift+Z" && sc.normAccel("Shift+CmdOrCtrl+Z", true) === "CmdOrCtrl+Shift+Z", "keys written either way match");
     check(sc.isMenuKey("CmdOrCtrl+J") && sc.isMenuKey("Alt+J") && sc.isMenuKey("F5") && !sc.isMenuKey("J") && !sc.isMenuKey("Shift+J"), "only ⌘ / Alt / function keys go on the menus");
     check(sc.reservedKey("CmdOrCtrl+C", true) === "Copy" && sc.reservedKey("Left", true) && !sc.reservedKey("CmdOrCtrl+J", true), "Copy and the arrows are kept");
