@@ -491,3 +491,32 @@ fn a_refused_console_line_doesnt_stop_the_job() {
     tx.send(Cmd::Disconnect).unwrap();
     t.join().unwrap();
 }
+
+/// The xTool D-series on USB answers every line at once and burns on long after: its job ends when it says
+/// `[MSG:Pgm End]`, not at the last "ok", so Pause stays usable while it burns (PiLight#110).
+#[test]
+fn an_xtool_usb_job_ends_when_the_laser_says_so() {
+    let app = tauri::test::mock_app();
+    let h = app.handle().clone();
+    let log = record(&h, &["laser-console", "laser-progress"]);
+    let (sent, says) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+    let link: Box<dyn Link> = Box::new(Scripted { sent: sent.clone(), says: says.clone() });
+    let (tx, rx) = channel();
+    let t = std::thread::spawn(move || run_grbl(h, link, Machine::default(), rx, Flow::careful()));
+    let job: Vec<String> = ["G90", "G1 X10 Y10 S100 F600", "G1 X20 Y10", "M5"].iter().map(|s| s.to_string()).collect();
+    tx.send(Cmd::Job(job)).unwrap();
+    // one "ok" per line as each is sent (one at a time on this flow)
+    for n in 1..=4 {
+        let t0 = Instant::now();
+        while sent.lock().unwrap().iter().filter(|&&b| b == b'\n').count() < n && t0.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        says.lock().unwrap().extend_from_slice(b"ok\r\n");
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!console_has(&log.lock().unwrap(), "Job complete"), "every line answered, but it still burns");
+    says.lock().unwrap().extend_from_slice(b"[MSG:Pgm End]\r\nok:IDLE\r\n");
+    assert!(wait_for(&log, |ev| console_has(ev, "Job complete")), "over once it says so: {:?}", log.lock().unwrap());
+    tx.send(Cmd::Disconnect).unwrap();
+    t.join().unwrap();
+}

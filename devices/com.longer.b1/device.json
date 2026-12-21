@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.longer.b1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Longer",
   "model": "B1",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [20, 30, 40], "workArea": { "x": 450, "y": 440 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

@@ -45,6 +45,9 @@ fn claim_failed(e: &str) -> String {
             "This laser's USB card uses the {driver} driver, the one EZCAD and LightBurn install. On Windows PiLight can only reach the card through the WinUSB driver, so it can't connect to this laser here yet."
         );
     }
+    if cfg!(target_os = "linux") && e.to_lowercase().contains("permission denied") {
+        return crate::bsl_link::linux_usb_denied("Couldn't use", e);
+    }
     format!("Couldn't use the laser's USB card: {e}. Close EZCAD or LightBurn and try again.")
 }
 
@@ -72,7 +75,14 @@ impl JczLink {
             }
             return Err("PiLight can't see the laser's JCZ galvo card on USB. Is the laser switched on and plugged in to this computer?".into());
         };
-        let dev = info.open().map_err(|e| format!("Couldn't open the laser's USB card: {e}. Is EZCAD or LightBurn still connected to it?"))?;
+        let dev = info.open().map_err(|e| {
+            let e = e.to_string();
+            if cfg!(target_os = "linux") && e.to_lowercase().contains("permission denied") {
+                crate::bsl_link::linux_usb_denied("Couldn't open", &e)
+            } else {
+                format!("Couldn't open the laser's USB card: {e}. Is EZCAD or LightBurn still connected to it?")
+            }
+        })?;
         let iface = dev
             .detach_and_claim_interface(0)
             .or_else(|_| dev.claim_interface(0))

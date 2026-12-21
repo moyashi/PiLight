@@ -180,7 +180,18 @@ fn claim_failed(e: &str, what: &str) -> String {
             "This laser's USB card uses the {driver} driver. On Windows PiLight can reach a BSL card through the WinUSB driver or Cypress's CyUSB3 driver (the one the manufacturer's software and LightBurn install), but not through this one, so it can't connect to this laser here yet."
         );
     }
+    if cfg!(target_os = "linux") && e.to_lowercase().contains("permission denied") {
+        return linux_usb_denied(what, e);
+    }
     format!("{what} the laser's USB card: {e}. Close the manufacturer's software or LightBurn and try again.")
+}
+
+/// Linux lets only root open a USB device until a udev rule allows it (PiLight#120). The .deb installs one
+/// (src-tauri/linux/70-pilight-lasers.rules); an AppImage, or a laser plugged in before installing, needs it by hand.
+pub fn linux_usb_denied(what: &str, e: &str) -> String {
+    format!(
+        "{what} the laser's USB card: {e}. Linux needs permission for PiLight to use it. If you installed PiLight's .deb, unplug the laser and plug it in again (or restart the computer). With the AppImage, follow \"Galvo lasers on Linux\" in PiLight's help."
+    )
 }
 
 fn short_hex(p: &[u8]) -> String {

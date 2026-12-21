@@ -45,6 +45,18 @@ manufacturer's software installed on it, so you don't need to change the driver 
 EZCAD card on Windows still needs the WinUSB driver, which is a different driver from the one the manufacturer's
 software installs.
 
+### Galvo lasers on Linux
+
+Linux only lets programs use a USB card it has been told about. PiLight's `.deb` (Ubuntu, Debian, Mint, Raspberry Pi
+OS) sets this up when it installs: unplug the laser and plug it in again afterwards. With the AppImage, or if PiLight
+still says permission was denied, run these once in a terminal, then unplug the laser and plug it in again:
+
+```
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="1004", MODE="0666", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-pilight-lasers.rules
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="9588", ATTR{idProduct}=="9899", MODE="0666", TAG+="uaccess"' | sudo tee -a /etc/udev/rules.d/70-pilight-lasers.rules
+sudo udevadm control --reload-rules
+```
+
 > **Note:** on a BSL card, power control works on CO2 (ComMarker COX) and fiber (Gweike G2) lasers. MOPA and UV
 > lasers with a BSL card haven't been tried yet, so make your first engravings at a low power on scrap, and tell us how
 > they came out (Help ▸ Test My Laser…).

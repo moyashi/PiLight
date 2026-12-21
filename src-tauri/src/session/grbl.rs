@@ -36,6 +36,7 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         last_prog: Instant::now(),
         unlock_after_reset: false,
         idle_seen_after_job: 0,
+        end_said: false,
         idle_since: None,
         told_unanswered: false,
         welcomed: false,
@@ -59,6 +60,8 @@ struct Grbl {
     last_prog: Instant,
     unlock_after_reset: bool,
     idle_seen_after_job: u32,
+    /// the laser has said the job is over (`Flow::ends_on`) since its last line was answered
+    end_said: bool,
     /// the laser has reported Idle, with nothing else said, since then
     idle_since: Option<Instant>,
     /// this job's unanswered lines have been reported
@@ -83,6 +86,7 @@ impl Grbl {
         self.prog = Progress { running: true, total: self.job.len(), ..Default::default() };
         self.job_started = Instant::now();
         self.idle_seen_after_job = 0;
+        self.end_said = false;
         self.told_unanswered = false;
         h.console("info", format!("{}: {} lines", if framing { "Framing" } else { "Job started" }, self.job.len()));
     }
@@ -185,6 +189,11 @@ impl<R: Runtime> Session<R> for Grbl {
             let line = String::from_utf8_lossy(&raw).trim().to_string();
             if line.is_empty() {
                 continue;
+            }
+            if let Some(end) = self.flow.ends_on {
+                if self.prog.running && line.contains(end) && self.job_idx >= self.job.len() && self.inflight.is_empty() {
+                    self.end_said = true;
+                }
             }
             let prog = &mut self.prog;
             if !line.starts_with('<') {
@@ -294,7 +303,7 @@ impl<R: Runtime> Session<R> for Grbl {
         }
 
         // ---- progress / completion (without status polls: finished when all lines are acknowledged)
-        if self.prog.running && !flow.poll_status && self.job_idx >= self.job.len() && self.inflight.is_empty() {
+        if self.prog.running && !flow.poll_status && self.job_idx >= self.job.len() && self.inflight.is_empty() && (flow.ends_on.is_none() || self.end_said) {
             self.idle_seen_after_job = 2;
         }
         if self.prog.running && self.idle_seen_after_job >= 2 {

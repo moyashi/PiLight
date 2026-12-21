@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": { "/usr/lib/udev/rules.d/70-pilight-lasers.rules": "linux/70-pilight-lasers.rules" },
+        "postInstallScript": "linux/postinst.sh"
+      }
+    }
+  }
+}

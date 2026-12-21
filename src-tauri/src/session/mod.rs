@@ -308,17 +308,21 @@ pub struct Flow {
     pub poll_status: bool,
     /// stop the job if a line is not acknowledged within this time
     pub ok_timeout: Option<Duration>,
+    /// without status polls: a job is over when the laser says this, not when its last line is acknowledged. The
+    /// xTool D-series on USB takes the whole job at once and burns on for a long while (PiLight#110, 2026-12-21: done
+    /// "in 1.9 s", so Pause went grey while it still burned); it says `[MSG:Pgm End]` when its moves run out.
+    pub ends_on: Option<&'static str>,
 }
 
 impl Flow {
     /// GRBL character counting: GRBL's receive buffer is 128 bytes, keep one spare.
     pub fn grbl() -> Self {
-        Flow { rx_limit: 127, poll_status: true, ok_timeout: None }
+        Flow { rx_limit: 127, poll_status: true, ok_timeout: None, ends_on: None }
     }
     /// Unknown firmware (xTool over USB): one line at a time, no `?` polls,
     /// and stop safely if the machine stops answering.
     pub fn careful() -> Self {
-        Flow { rx_limit: 0, poll_status: false, ok_timeout: Some(Duration::from_secs(3)) }
+        Flow { rx_limit: 0, poll_status: false, ok_timeout: Some(Duration::from_secs(3)), ends_on: Some("[MSG:Pgm End]") }
     }
 }
 
