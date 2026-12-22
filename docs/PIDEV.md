@@ -79,7 +79,8 @@ Everything is optional unless marked **required**. Units: mm, mm/s, %, kHz, ns, 
     "spot": 0.03,
     "workArea": { "x": 110, "y": 110, "origin": "center" },
     "maxHeight": 0,
-    "features": { "zAxis": true, "rotary": true, "airAssist": false, "camera": false, "autoFocus": false }
+    "features": { "zAxis": true, "rotary": true, "airAssist": false, "camera": false, "autoFocus": false,
+                  "calibration": true }          // false: it corrects itself, so Calibrate Laser is off (left out: as the driver says; xTool false, others true)
   },
 
   "driver": {                                  // required: which PiLight driver, and that driver's own settings

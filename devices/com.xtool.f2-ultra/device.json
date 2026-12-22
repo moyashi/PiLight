@@ -8,7 +8,7 @@
   "app": "xTool Studio",
   "about": "Set up here with both its lasers, the 60 W MOPA and the 40 W diode, also in one job. Connects over USB or Wi-Fi; jobs, framing, camera and auto focus work. Moving the head during a job isn't yet tried.",
   "verified": true,
-  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 220, "y": 220 }, "features": { "zAxis": true } },
+  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 220, "y": 220 }, "features": { "zAxis": true, "calibration": false } },
   "driver": { "id": "xtool-v2", "settings": { "profile": "f2-ultra" } },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {}, "reportsAs": ["GS004"] }
 }

@@ -36,8 +36,8 @@ on the laser. Each thing your laser has gets its own tab.
 
 ### Lasers whose camera is built in
 
-A laser that sends a straightened photo needs no lining up for the camera itself. On a gantry laser with one of
-these cameras, the **Position and scale** tab uses the camera to check the laser instead: it burns nine small squares
+A laser that sends a straightened photo needs no lining up for the camera itself. xTool lasers with one need nothing
+more. On other gantry lasers with one of these cameras, the **Position and scale** tab uses the camera to check the laser instead: it burns nine small squares
 and measures them in a photo, so designs burn exactly where they're drawn and at the right size. It opens a page of
 its own called "Calibration" for the squares and puts your design back when you press **Done**.
 
@@ -60,13 +60,11 @@ The X1's camera in the lid needs lining up once. Nothing is burned: PiLight phot
 and finds them with its red dot.
 
 1. Clear the bed: bare bed, no honeycomb or grid, lid closed.
-2. Open **Tools ▸ Calibrate Laser…**. Until the camera is lined up, the **Position and scale** tab asks you to do
-   it first: press **Line up the camera…**.
+2. Open **Tools ▸ Calibrate Laser…** and press **Line up the camera…**.
 3. Press **Calibrate camera (once, ~2 min)** and keep the lid closed while it works.
 
 After that, each photo lines itself up from the bed targets. If something covers some of the targets, PiLight keeps
-the saved alignment and tells you so. You can then go on with the **Position and scale** steps above to check where
-the laser burns.
+the saved alignment and tells you so.
 
 ### Lining up a USB camera or a photo
 

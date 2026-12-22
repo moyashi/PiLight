@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.xtool.p3",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "manufacturer": "xTool",
   "model": "P3",
   "author": "PiLight",
@@ -13,7 +13,7 @@
     "motion": "gantry",
     "watts": [80],
     "workArea": { "x": 915, "y": 458 },
-    "features": { "camera": true, "autoFocus": true }
+    "features": { "camera": true, "autoFocus": true, "calibration": false }
   },
   "driver": { "id": "xtool-v2", "settings": { "profile": "p3" } },
   "connect": { "start": "wifi", "wifi": {},

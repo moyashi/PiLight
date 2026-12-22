@@ -3,6 +3,7 @@
 // device picked and the data its device carries, never from its manufacturer or model name. The UI asks here.
 import { ownDriver, type DriverCaps, type MeasureKind } from "./pidev/drivers";
 import type { LaserKind } from "./types";
+import { deviceModelOf } from "./pidev/layerFields";
 import { connKindsFor } from "./connKinds";
 import { xtoolProfileFor } from "./laserCatalog";
 import type { Machine } from "./types";
@@ -168,3 +169,7 @@ export function rotaryRefused(s: { connKind?: string | null; machine?: Machine |
 
 /** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Device Settings ▸ Advanced. */
 export const galvoCard = (m: Machine) => m.motion === "galvo" && capsFor(m).galvoCard;
+
+/** Whether PiLight can calibrate the laser itself (lens, size, position): what its profile says (`features.calibration`),
+ *  else its driver. A camera to line up and the rotary are apart from this (the user, 2026-12-22). */
+export const canCalibrate = (m: Machine) => deviceModelOf(m)?.device?.calibration ?? !driverCaps(m).selfCalibrated;

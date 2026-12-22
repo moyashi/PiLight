@@ -25,6 +25,7 @@ import { usePrefs } from "../lib/prefs";
 import { upY } from "../lib/coords";
 import { fmtLen } from "../lib/units";
 import { OffsetForm } from "./OffsetDialog";
+import { nothingToCalibrate } from "./CalibrateDialog";
 import { t } from "../lib/i18n";
 
 // ---------------------------------------------------------------- icons
@@ -89,6 +90,8 @@ function enabledFor(needs: Cmd["needs"], n: number, objs: number, vecs: number, 
 }
 
 
+const CAL_BAR = (Object.keys(CMDS) as ToolbarId[]).find((k) => CMDS[k]?.some((c) => c.id === "tools.calibrate"));
+
 function CommandBar({ id }: { id: ToolbarId }) {
   const tip = useKeyTip();
   const sel = useStore((s) => s.selection);
@@ -97,10 +100,13 @@ function CommandBar({ id }: { id: ToolbarId }) {
   const picked = items.filter((i) => ids.has(i.id));
   const vecs = picked.filter((i) => i.kind === "vector").length;
   const connected = useStore((s) => s.connected);
+  // a laser with nothing to calibrate (any xTool): the button is off and says why (the user, 2026-12-22)
+  const noCal = useStore((s) => (id === CAL_BAR && s.machine ? nothingToCalibrate(s.machine, !!s.cameraCalibs[s.machine.id]) : null));
+  const off = (c: Cmd) => (c.id === "tools.calibrate" ? noCal : null);
   return (
     <>
       {CMDS[id]!.map((c) => (
-        <button key={c.id} className="tb-btn" title={tip(c.id, c.title, c.more)} disabled={!enabledFor(c.needs, picked.length, objectsOf(picked).length, vecs, connected)} onClick={() => handleMenu(c.id)}>
+        <button key={c.id} className="tb-btn" title={off(c) ?? tip(c.id, c.title, c.more)} disabled={!!off(c) || !enabledFor(c.needs, picked.length, objectsOf(picked).length, vecs, connected)} onClick={() => handleMenu(c.id)}>
           <MenuIcon id={c.id} />
         </button>
       ))}

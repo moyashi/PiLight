@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.xtool.d1-pro-d1-pro-2-0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "xTool",
   "model": "D1 Pro / D1 Pro 2.0",
   "author": "PiLight",
   "app": "xTool Studio",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [10, 20, 40], "workArea": { "x": 430, "y": 400 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [10, 20, 40], "workArea": { "x": 430, "y": 400 }, "features": { "calibration": false } },
   "driver": { "id": "xtool-d", "settings": { "profile": "d1pro" } },
   "connect": { "start": "wifi", "wifi": {}, "usb": {} }
 }

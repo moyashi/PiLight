@@ -1,6 +1,7 @@
 // Writing laser device files (docs/PIDEV.md §11): a laser as PiLight has it → device.json (only what differs from its
 // driver's starting profile) plus the files it refers to, and a device → a .pidev zip. The Laser Device Editor
 // starts from these; `toModel` in load.ts is the way back, and a test checks the two agree.
+import { canCalibrate } from "../caps";
 import type { Machine } from "../types";
 import { DRIVERS, driverById, driverOf, driverOptions, type DriverDescriptor } from "./drivers";
 import { linksFor, savesOnly } from "../connKinds";
@@ -74,6 +75,8 @@ export function deviceFromMachine(profiles: Machine[], m: Machine, meta: Meta, e
   if ((m.maxHeight ?? 0) !== (B.maxHeight ?? 0)) laser.maxHeight = m.maxHeight;
   const features: Json = {};
   for (const k of ["zAxis", "camera", "autoFocus"] as const) if (!!m[k] !== !!B[k]) features[k] = !!m[k];
+  // (from the laser's own profile, where it differs from what the driver says)
+  if (canCalibrate(m) === !!d.caps?.selfCalibrated) features.calibration = canCalibrate(m);
   if (Object.keys(features).length) laser.features = features;
 
   const settings: Json = profile ? { profile } : {};

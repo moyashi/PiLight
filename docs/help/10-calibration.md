@@ -26,16 +26,20 @@ Tests that burn on a flat bed always burn with the rotary off, even if it's swit
 
 ## Which tabs you'll see
 
+xTool lasers correct their own size, position and lens, so the calibrate button is greyed out. Two things can still turn it
+on: **Camera**, to line up the X1's camera or one you've added, and **Rotary**
+while the rotary is on. If a burn does land to one side, set **Offset X / Y** by hand in **Device Settings…**.
+
 | Tab | For | What it sets |
 | --- | --- | --- |
-| **Position and scale** | Gantry lasers with a camera that can measure the bed (field cameras, the xTool X1) | **Offset X / Y** and **Scale X / Y** |
+| **Position and scale** | Gantry lasers with a camera that can measure the bed | **Offset X / Y** and **Scale X / Y** |
 | **Scale** | Other gantry lasers | **Scale X / Y** |
 | **Galvo lens** | Galvo lasers on JCZ (EZCAD) and BSL cards | A correction for the whole field, and each mirror's **Scale** |
 | **Red dot** | The same galvo lasers | The red pointer's offset and scale |
 | **Laser timing** | The same galvo lasers | Laser on, laser off and corner delays |
 | **Scale** | The same galvo lasers | Each mirror's **Scale** |
 | **Rotary** | Any laser with the rotary switched on (galvos whose card can turn one) | The rotary's steps per rotation |
-| **Camera** | Lasers with a camera mounted over the bed | Lines the camera up with the burn |
+| **Camera** | Lasers with a camera mounted over the bed, and the xTool X1 | Lines the camera up with the burn |
 
 For a new galvo laser, calibrate in this order: the lens, the red dot, the timing, then the scale. The scale
 comes last because the lens calibration sets the size too. **Help ▸ Setup Checklist…** takes you through them.
@@ -47,8 +51,7 @@ works out how far off, and how much too big or small, the laser burns.
 
 You need a letter-size sheet (8.5 × 11 in) of black scratch paper, or another sheet the squares will show up well on.
 
-1. Lay the sheet landscape in the middle of the bed and press **Take a Photo**. (On an X1, PiLight first asks you to
-   **Line up the camera…** with the bed's own targets: once, about two minutes, nothing burned.)
+1. Lay the sheet landscape in the middle of the bed and press **Take a Photo**.
 2. Press **Add the Squares**. Check the **Speed**, **Power** and **DPI** (and **Frequency** or **Q-Pulse** where your
    laser has them). The first settings, 15 % at 450 mm/s, are a fair start on most lasers.
 3. Focus on the sheet and press **Run**. **Stop** appears while they burn.

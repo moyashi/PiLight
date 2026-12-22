@@ -13,7 +13,7 @@ import { join, relative } from "node:path";
 import { LASER_CATALOG, addDevice, devicePort, fromCatalog, removeDevice, type CatalogMaker, type CatalogModel } from "../src/lib/laserCatalog";
 import { devicesMatching, matchCatalog } from "../src/lib/pidev/match";
 import { pickSerialPort, socketOf } from "../src/lib/serialPorts";
-import { tabsFor } from "../src/ui/CalibrateDialog";
+import { nothingToCalibrate, tabsFor } from "../src/ui/CalibrateDialog";
 import { checklistSteps, seenDone } from "../src/ui/SetupChecklist";
 import { entriesOf, firstOf } from "../src/ui/LaserTree";
 import { heldToRanges, layerFieldsFor } from "../src/lib/pidev/layerFields";
@@ -23,7 +23,7 @@ import { fillDriverOptions, makerMacros, rebaseOnDevice, reportedModelPatch, sta
 import { makeLayer } from "../src/lib/store";
 import { checkDevice, deviceModels, readPidev, templateProblems, templateValueProblem, type Device } from "../src/lib/pidev/load";
 import type { Machine } from "../src/lib/types";
-import { capsFor, linkCaps, measureHow } from "../src/lib/caps";
+import { canCalibrate, capsFor, linkCaps, measureHow } from "../src/lib/caps";
 import { connKindsFor, connectionOf, familyFor, fitsFound, linksFor, ownJobFile, savesOnly } from "../src/lib/connKinds";
 import { fillMachine, ownConnection } from "../src/lib/machineSettings";
 import { makerAppFor, xtoolProfileFor } from "../src/lib/laserCatalog";
@@ -907,6 +907,23 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(!!seenDone(cal, none).field && !seenDone(cal, none).scale, "a lens calibration alone doesn't tick the scale off");
 }
 
+// no calibration on any xTool (the user, 2026-12-22): only a camera to line up, and the rotary while it's on
+for (const x of LASER_CATALOG.find((c) => c.maker === "xTool")!.models) {
+  const g = fromCatalog(profiles, "xTool", x)!;
+  const head = capsFor(g).camera === "head";
+  ok(!canCalibrate(g) && x.device?.calibration === false && same(tabsFor(g, false), head ? ["camera"] : []), `xTool ${x.model}: nothing to calibrate (${tabsFor(g, false).join(", ")})`);
+  if (g.motion === "gantry") ok(tabsFor({ ...g, rotary: { ...g.rotary, enabled: true } }, false).includes("rotary"), `xTool ${x.model}: the rotary's scale can still be measured`);
+  ok(same(tabsFor({ ...g, camera: true } as Machine, false), ["camera"]) || capsFor(g).camera === "field", `xTool ${x.model}: a camera of the user's own can be aligned`);
+}
+// the profile decides (`features.calibration`), else the driver
+{
+  const hand = { ...fromCatalog(profiles, "xTool", LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === "P3")!)!, device: undefined, maker: "", model: "" } as Machine;
+  ok(!canCalibrate(hand) && nothingToCalibrate(hand, false)?.includes("brand") === true, "an xTool set up by hand needs no calibration either");
+  const cox = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model.startsWith("COX"))!)!;
+  ok(canCalibrate(cox) && nothingToCalibrate(cox, false) === null, "a COX is calibrated as before");
+  const read = (features: object) => deviceModels({ json: { ...folderDevice(join(devDir, "com.commarker.cox")).json, laser: { ...folderDevice(join(devDir, "com.commarker.cox")).json.laser, features } }, read: () => undefined, source: "shipped" } as Device).models[0].device;
+  ok(read({ calibration: false })?.calibration === false && read({})?.calibration === undefined, "any profile can say so");
+}
 // xTool's galvos correct their own lens, and their jobs use none of PiLight's galvo settings: no tests that would do nothing (2026-12-22)
 for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
   const g = fromCatalog(profiles, "xTool", LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === name)!)!;

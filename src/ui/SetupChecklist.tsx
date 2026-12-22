@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import type { Machine } from "../lib/types";
-import { capsFor, galvoCard } from "../lib/caps";
+import { canCalibrate, capsFor, galvoCard } from "../lib/caps";
 import { wasScaled } from "../lib/galvoCal";
 import { setState, useStore } from "../lib/store";
 import { focusLaser, materialTest, openLaserTest } from "../lib/actions";
@@ -90,7 +90,8 @@ export function checklistSteps(m: Machine): Step[] {
       look: t("The square that's dark and clean without burning through (or that just cuts through, for cutting)."),
     },
   ];
-  if (c.camera !== "none" || m.camera)
+  // (an xTool's field camera straightens itself: nothing to line up)
+  if ((c.camera !== "none" && !(!canCalibrate(m) && c.camera === "field")) || m.camera)
     s.push({
       id: "camera", title: t("Camera"), button: t("Align…"),
       how: t("Line the camera's picture up with the bed and the laser with the picture (offset and scale), so a design burns on the material where you see it."),

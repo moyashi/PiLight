@@ -1,13 +1,13 @@
 {
   "pidev": 1,
   "id": "com.xtool.f2",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "xTool",
   "model": "F2",
   "author": "PiLight",
   "app": "xTool Studio",
   "about": "Set up here with its 15 W blue diode (it also has a 5 W infrared laser). Not supported yet: design and test on the Virtual Laser.",
-  "laser": { "kind": "diode", "motion": "galvo", "watts": [15], "workArea": { "x": 115, "y": 115 } },
+  "laser": { "kind": "diode", "motion": "galvo", "watts": [15], "workArea": { "x": 115, "y": 115 }, "features": { "calibration": false } },
   "driver": { "id": "xtool-v2", "settings": { "profile": "f2" } },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

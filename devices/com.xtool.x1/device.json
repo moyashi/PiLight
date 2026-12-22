@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.xtool.x1",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "manufacturer": "xTool",
   "model": "X1 CO2",
   "author": "PiLight",
@@ -12,7 +12,8 @@
     "kind": "co2",
     "motion": "gantry",
     "watts": [55],
-    "workArea": { "x": 615, "y": 320, "origin": "rearLeft" }
+    "workArea": { "x": 615, "y": 320, "origin": "rearLeft" },
+    "features": { "calibration": false }
   },
   "driver": {
     "id": "xtool-v2",

@@ -318,6 +318,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
               {([["zAxis", tr("Motorized Z")], ["autoFocus", tr("Auto focus")], ["camera", tr("Camera")], ["rotary", tr("Rotary")], ["airAssist", tr("Air assist")]] as const).map(([k, label]) => (
                 <Toggle key={k} label={label} value={!!j.laser.features?.[k]} onChange={(v) => set(`laser.features.${k}`, v || undefined)} />
               ))}
+              <Toggle label={tr("Calibration (Tools ▸ Calibrate Laser…)")} value={j.laser.features?.calibration ?? !d?.caps?.selfCalibrated} onChange={(v) => set("laser.features.calibration", v === !d?.caps?.selfCalibrated ? undefined : v)} />
               <Toggle label={tr("Fixed power (the layer pane has no Power)")} value={(j.layerFields?.hide ?? []).includes("power")} onChange={(v) => set("layerFields.hide", toggleIn(j.layerFields?.hide, "power", v))} />
             </div>
           </div>

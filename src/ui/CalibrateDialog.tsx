@@ -14,7 +14,7 @@
 import { rotarySteps, rotaryStepsPatch } from "../lib/rotarySteps";
 import { useEffect, useRef, useState } from "react";
 import { addPage, allPages, commit, getState, removePage, setState, switchPage, toast, useStore } from "../lib/store";
-import { capsFor, galvoCard, linkCaps } from "../lib/caps";
+import { canCalibrate, capsFor, galvoCard, linkCaps } from "../lib/caps";
 import { findSquares, laserCorrection, squareLayout } from "../lib/camSquares";
 import { ROTARY_LAYER, RULER_LAYER, SQUARES_LAYER, rotaryCorrected, rotaryFix, rotaryLayer, rotarySide, rulerLayer, rulerScale, rulerSide, squaresLayer, withRotarySquare, scaleSides, withRulerSquare, withScaleSquares, withOnlySquares, withSquares } from "../lib/alignSquares";
 import * as cam from "../lib/cameraRuntime";
@@ -48,6 +48,12 @@ function cameraKind(m: Machine, hasCalib: boolean): "field" | "x1" | "other" | "
 export function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
   const c = cameraKind(m, hasCalib);
   const tabs: Tab[] = [];
+  // a laser that needs no calibration, such as any xTool (the user, 2026-12-22): only a camera that has to be lined up once, and the rotary
+  if (!canCalibrate(m)) {
+    if (c === "x1" || c === "other") tabs.push("camera");
+    if (m.rotary.enabled && rotaryFix(m) && m.motion !== "galvo") tabs.push("rotary");
+    return tabs;
+  }
   if (m.motion === "gantry" && (c === "field" || c === "x1")) tabs.push("position");
   // a gantry with no camera that measures the burn: a square and a ruler (the user, 2026-12-08)
   else if (m.motion === "gantry") tabs.push("ruler");
@@ -65,6 +71,10 @@ export function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
   if (m.rotary.enabled && m.motion === "galvo" && capsFor(m).galvoRotary) tabs.push("rotaryLine");
   return tabs;
 }
+
+/** Why there's nothing to calibrate on a laser, for the greyed-out button and the dialog (null: there is something). */
+export const nothingToCalibrate = (m: Machine, hasCalib: boolean): string | null =>
+  tabsFor(m, hasCalib).length ? null : canCalibrate(m) ? t("There's nothing to calibrate on this laser.") : t("Calibration isn't necessary for this brand of laser.");
 
 /** Open Calibrate Laser… (at a tab): only while the laser is connected, since every test burns on it (so never a
  *  file-only laser such as the Bambu R1; the user, 2026-12-08). */
@@ -107,7 +117,14 @@ export function CalibrateDialog() {
   const tabs = m ? tabsFor(m, !!calib) : [];
   const cur = tab && tabs.includes(tab) ? tab : tabs[0];
   useEffect(() => { setTab(typeof open === "string" ? open : null); }, [open]);
-  if (!open || !m) return null;
+  // nothing to calibrate (any xTool): say so in a line instead of opening an empty window (the user, 2026-12-22)
+  const nothing = open && m ? nothingToCalibrate(m, !!calib) : null;
+  useEffect(() => {
+    if (!nothing) return;
+    setState({ calibrateOpen: false });
+    toast(nothing, "info");
+  }, [nothing]);
+  if (!open || !m || nothing) return null;
 
   const done = async () => {
     if (getState().progress?.running && !getState().framing) return toast(t("A job is running. Stop it first, then close."), "info");
@@ -136,13 +153,14 @@ export function CalibrateDialog() {
           </nav>
         )}
         <div className="calibrate-body">
-          {!cur && <p className="muted-text">{t("There's nothing to calibrate on this laser.")}</p>}
+          {!canCalibrate(m) && <p className="muted-text" style={{ margin: "12px 16px 0" }}>{t("Calibration isn't necessary for this brand of laser.")}</p>}
           {cur === "position" && <PositionTab m={m} page={page} />}
           {cur === "ruler" && (galvoCard(m) ? <GalvoScaleTab m={m} page={page} /> : <RulerTab m={m} page={page} />)}
           {cur === "lens" && <LensTab m={m} />}
           {cur === "redDot" && (galvoCard(m) ? <RedDotAlign m={m} set={saveGalvo} /> : <HeadDotAlign m={m} />)}
           {cur === "timing" && <DelayTest m={m} set={saveGalvo} />}
-          {cur === "camera" && <CameraTab m={m} page={page} hasCalib={!!calib} rms={calib?.rmsMm} />}
+          {cur === "camera" && cameraKind(m, !!calib) === "x1" && <BedCameraTab ready={!!calib?.x1} />}
+          {cur === "camera" && cameraKind(m, !!calib) !== "x1" && <CameraTab m={m} page={page} hasCalib={!!calib} rms={calib?.rmsMm} />}
           {cur === "rotary" && <RotaryTab m={m} page={page} />}
           {cur === "rotaryLine" && <RotaryLineTab m={m} />}
         </div>
@@ -941,6 +959,17 @@ function LensTab({ m }: { m: Machine }) {
 }
 
 // ---------------------------------------------------------------- a camera over the bed
+
+/** The X1's own camera: lined up once with the bed's targets, for its photos to lie right. Nothing is burned. */
+function BedCameraTab({ ready }: { ready: boolean }) {
+  return (
+    <div className="calibrate-camera">
+      <MenuIcon id="tools.calibrate" size={28} />
+      <p className="muted-text">{t("Only the camera needs lining up, once, so its photos lie where things burn. Nothing is burned.")}</p>
+      <button className="btn" onClick={() => setState({ cameraAlignOpen: true })}>{ready ? t("Align again…") : t("Line up the camera…")}</button>
+    </div>
+  );
+}
 
 function CameraTab({ m, page, hasCalib, rms }: { m: Machine; page: PageRef; hasCalib: boolean; rms?: number }) {
   const units = useStore((s) => s.units);

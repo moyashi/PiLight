@@ -404,6 +404,8 @@ export interface DeviceRef {
   variant?: string;
   connect?: Json;
   layerFields?: Json;
+  /** `laser.features.calibration`: whether Calibrate Laser has anything to measure (none: as the driver says) */
+  calibration?: boolean;
 }
 
 const num = (x: unknown) => (typeof x === "number" ? x : undefined);
@@ -489,7 +491,8 @@ function toModel(dev: Device, variant: Json | null, j: Json): CatalogModel {
         byPower: Object.fromEntries(Object.entries(set.byWatts as Record<string, string>).map(([w, f]) => [Number(w), dev.read(f) as SharedMaterial[]])),
       }
     : undefined;
-  const device: DeviceRef = { id: j.id, version: j.version, source: dev.source, ...(variant ? { variant: variant.id } : {}), connect: j.connect, layerFields: j.layerFields };
+  const device: DeviceRef = { id: j.id, version: j.version, source: dev.source, ...(variant ? { variant: variant.id } : {}), connect: j.connect, layerFields: j.layerFields,
+    ...(typeof L.features?.calibration === "boolean" ? { calibration: L.features.calibration } : {}) };
   return {
     model: variant ? `${j.model} (${variant.label})` : j.model,
     base,

@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.xtool.p2-p2s",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "manufacturer": "xTool",
   "model": "P2 / P2S",
   "author": "PiLight",
@@ -13,7 +13,7 @@
     "motion": "gantry",
     "watts": [55],
     "workArea": { "x": 600, "y": 305 },
-    "features": { "camera": true }
+    "features": { "camera": true, "calibration": false }
   },
   "driver": { "id": "xtool-v2", "settings": { "profile": "p2" } },
   "connect": { "start": "wifi", "wifi": {},

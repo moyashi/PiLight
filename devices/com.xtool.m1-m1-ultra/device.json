@@ -1,13 +1,13 @@
 {
   "pidev": 1,
   "id": "com.xtool.m1-m1-ultra",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "xTool",
   "model": "M1 / M1 Ultra",
   "author": "PiLight",
   "app": "xTool Studio",
   "about": "Not supported yet: design and test on the Virtual Laser.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [5, 10, 20], "workArea": { "x": 385, "y": 300 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [5, 10, 20], "workArea": { "x": 385, "y": 300 }, "features": { "calibration": false } },
   "driver": { "id": "xtool-v2", "settings": { "profile": "m1" } },
   "connect": { "start": "wifi", "wifi": {}, "ethernet": {} }
 }
