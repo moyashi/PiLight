@@ -166,6 +166,31 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     }
   }
 
+  // the font list draws what's in view and loads typefaces in turn, so hundreds don't freeze the window (issue 127)
+  {
+    const { FONT_ROW, rowsInView, scrollToRow, loadInTurn } = await import("../src/lib/fontList");
+    check(rowsInView(0, 300, 700).join() === "0,15" && rowsInView(350 * FONT_ROW, 300, 700).join() === "346,365", "font list: only the rows in view, and a few more");
+    check(rowsInView(699 * FONT_ROW, 300, 700)[1] === 700 && rowsInView(9e5, 300, 3).join() === "3,3" && rowsInView(0, 300, 0).join() === "0,0", "font list: its end, and an empty one");
+    check(scrollToRow(20, 0, 300) === 21 * FONT_ROW - 300 && scrollToRow(2, 500, 300) === 2 * FONT_ROW && scrollToRow(3, 0, 300) === 0, "font list: the arrow keys keep the row in view");
+    let clock = 0;
+    const queue: (() => void)[] = [], loaded: string[] = [], batches: number[] = [];
+    const opts = { now: () => clock, later: (f: () => void) => { queue.push(f); return () => void queue.splice(queue.indexOf(f), 1); } };
+    const slow = (f: string) => { clock += 4; loaded.push(f); };
+    const names = Array.from({ length: 10 }, (_, k) => `f${k}`);
+    loadInTurn(names, slow, (b) => batches.push(b.length), opts);
+    check(loaded.length === 0, "font list: nothing is loaded before the names show");
+    while (queue.length) queue.shift()!();
+    check(batches.join() === "3,3,3,1" && loaded.join() === names.join(), `font list: a few at a time, then a pause (${batches})`);
+    batches.length = 0;
+    loadInTurn(names.slice(0, 3), () => { clock += 500; }, (b) => batches.push(b.length), opts);
+    while (queue.length) queue.shift()!();
+    check(batches.join() === "1,1,1", "font list: a slow font is a batch of its own");
+    batches.length = 0;
+    const stop = loadInTurn(names, slow, (b) => batches.push(b.length), opts);
+    queue.shift()!(); stop();
+    check(batches.length === 1 && queue.length === 0, "font list: scrolling on or closing it stops the rest");
+  }
+
   if (failed) { console.error(`${failed} of ${checks} text checks failed.`); process.exit(1); }
   console.log(`All ${checks} text checks passed.`);
   process.exit(0);

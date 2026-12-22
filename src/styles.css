@@ -694,10 +694,10 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .font-pop { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; right: 0; min-width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 .font-pop input { width: 100%; box-sizing: border-box; }
 .font-list { max-height: 300px; overflow: auto; }
-.font-row { padding: 4px 8px; border-radius: 5px; font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-row { position: absolute; left: 0; right: 0; box-sizing: border-box; padding: 0 8px; border-radius: 5px; font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .font-row:hover, .font-row.hi { background: var(--panel-2); }
 .font-row.on { color: var(--accent); }
-.font-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.font-sep { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
 
 /* ---- Layer show / lock */
 .layer-flag { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 3px; min-width: 20px; opacity: 0.55; }
