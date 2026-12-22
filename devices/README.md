@@ -55,6 +55,7 @@ same laser as before, for every power. Where the data came from:
   the origin at the front left (the laser's own `$30` wins when PiLight reads it). The wiki gives the K2 Pro 500 × 300 mm in one place and
   500 × 320 in another; the smaller is used. The K40 / K70 Max and X5 / X10 Pro match Atomstack's lasers of the same
   names. The NOVA (fiber and blue galvo) is left out: its controller isn't documented.
+- Wizmaker Wand 12 W (2026-12-22): confirmed by an owner (PiLight#140); the work area is from shop listings.
 - Hansmaker F1 Pro (2026-12-22): lenses, frequency, top speed and mirrors (galvo 2 is X, both reversed) from a published
   review that set it up in LightBurn; not from Hansmaker. BSL card: inferred from the Cypress driver the review installs
   for it, not confirmed. Each laser comes with a card of its own galvo numbers. The G20 (MOPA) and J20H are left out: their
@@ -102,7 +103,8 @@ same laser as before, for every power. Where the data came from:
 - Left out:
   - EZCAD3 cards (Thunder Aurora 8 PRO);
   - lasers whose card couldn't be found (WorldStarTech MOPA, AtomStack P2, ComMarker Titan 2).
-- The Omni X is BSL (the user, 2026-12-05). It's a fixed-power UV, 20–40 kHz, frame 3000 / jumps 4000 mm/s, with the
+- The Omni X is BSL (the user, 2026-12-05). It's a fixed-power UV, 20–100 kHz (the highest on ComMarker's settings
+  sheets; 40 before 2026-12-22, the Omni 1's), frame 3000 / jumps 4000 mm/s, with the
   Omni 1's lenses (150 mm reaches 165, 70 mm reaches 80).
 - Lens sizes are not all confirmed. Field calibration (Device Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.

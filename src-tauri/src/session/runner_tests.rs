@@ -430,6 +430,42 @@ fn help_nobody_asked_for_doesnt_answer_a_job_line() {
     t.join().unwrap();
 }
 
+/// Marlin firmware set up as a GRBL laser (PiLight#143): Stop wouldn't reach it, so PiLight says so and disconnects, with the
+/// laser off. A GRBL laser that's only slow to report stays connected.
+#[test]
+fn a_marlin_laser_is_told_apart_and_let_go() {
+    let app = tauri::test::mock_app();
+    let h = app.handle().clone();
+    let log = record(&h, &["laser-console", "laser-progress"]);
+    let run = |answer: &'static str| {
+        let (sent, says) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+        let link: Box<dyn Link> = Box::new(Scripted { sent: sent.clone(), says: says.clone() });
+        let (tx, rx) = channel();
+        let h = h.clone();
+        let t = std::thread::spawn(move || run_grbl(h, link, Machine::default(), rx, Flow::grbl()));
+        let from = Instant::now();
+        while !sent.lock().unwrap().contains(&b'\n') && from.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        says.lock().unwrap().extend_from_slice(answer.as_bytes());
+        std::thread::sleep(Duration::from_millis(400));
+        let over = t.is_finished();
+        let _ = tx.send(Cmd::Disconnect);
+        t.join().unwrap();
+        let sent = String::from_utf8_lossy(&sent.lock().unwrap()).to_string();
+        (over, sent)
+    };
+    let run = &run;
+    let ((over, sent), slow) = std::thread::scope(|s| {
+        let slow = s.spawn(move || run("ok\r\n<Idle|MPos:0,0,0|FS:0,0>\r\n"));
+        (run("echo:Unknown command: \"??????\"\nok\n"), slow.join().unwrap())
+    });
+    assert!(over, "disconnected");
+    assert!(sent.ends_with("M5\n"), "{sent}");
+    assert!(console_has(&log.lock().unwrap(), "Marlin"), "and it says why");
+    assert!(!slow.0 && !slow.1.contains("M5"), "{}", slow.1);
+}
+
 /// The laser restarts in the middle of a job (a brown-out): the job has stopped, and says so.
 #[test]
 fn a_laser_that_restarts_ends_its_job() {

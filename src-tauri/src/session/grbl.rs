@@ -43,6 +43,9 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         helps_asked: 0,
         stray_help: false,
         stray_ok: false,
+        opened: Instant::now(),
+        answered: false,
+        nudged: false,
     };
     super::run(&app, &rx, &mut s);
 }
@@ -78,7 +81,17 @@ struct Grbl {
     stray_help: bool,
     /// the next `ok` answers that, not a line of PiLight's
     stray_ok: bool,
+    /// when the connection opened
+    opened: Instant,
+    /// it has sent a status report: it knows GRBL's one-byte commands
+    answered: bool,
+    /// it was sent an empty line, to hear what it is
+    nudged: bool,
 }
+
+/// No status report this long after connecting: an empty line shows what it is. GRBL just says `ok`; Marlin only reads whole
+/// lines, so it answers all the `?` it was sent with "Unknown command".
+const SILENT: Duration = Duration::from_secs(4);
 
 /// Room kept free in GRBL's buffer for the lines something else sends it (`$` and its line end).
 const STRAY_ROOM: usize = 4;
@@ -191,6 +204,11 @@ impl<R: Runtime> Session<R> for Grbl {
                 return Next::Quit;
             }
             self.last_poll = Instant::now();
+            if !self.answered && !self.nudged && self.inflight.is_empty() && !self.prog.running && self.opened.elapsed() > SILENT {
+                self.nudged = true;
+                let _ = self.link.write_all(b"\n");
+                self.inflight.push_back((1, None, Instant::now()));
+            }
         }
 
         // ---- receive
@@ -207,6 +225,18 @@ impl<R: Runtime> Session<R> for Grbl {
             let line = String::from_utf8_lossy(&raw).trim().to_string();
             if line.is_empty() {
                 continue;
+            }
+            // Marlin (a Snapmaker Artisan set up as a GRBL laser, PiLight#143, 2026-12-22): it doesn't know GRBL's one-byte
+            // commands, so Stop wouldn't stop it, and each status question spoils the line after it. Nothing more is sent.
+            if !self.answered && line.contains("Unknown command: \"?") {
+                let _ = self.link.write_all(b"\nM5\n");
+                if self.prog.running {
+                    self.job.clear();
+                    self.prog.running = false;
+                    crate::session::emit(&app, "laser-progress", self.prog.clone());
+                }
+                h.alert("This laser runs Marlin firmware, which PiLight can't control yet: Stop and Pause wouldn't work on it. PiLight disconnected.".into());
+                return Next::Quit;
             }
             if let Some(end) = self.flow.ends_on {
                 if self.prog.running && line.contains(end) && self.job_idx >= self.job.len() && self.inflight.is_empty() {
@@ -252,6 +282,7 @@ impl<R: Runtime> Session<R> for Grbl {
                 }
             } else if line.starts_with('<') {
                 if let Some(st) = parse_status(&line, &self.machine) {
+                    self.answered = true;
                     if prog.running && prog.acked >= prog.total && st.state == "Idle" {
                         self.idle_seen_after_job += 1;
                     }
