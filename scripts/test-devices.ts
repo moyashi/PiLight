@@ -246,6 +246,13 @@ const omniX = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.mak
   if (got !== want) { console.error(`Omni X: ${got}, not ${want}`); process.exit(1); }
   const q = layerFieldsFor(omniX).range("qPulse");
   if (q.min !== 1 || q.max !== 50) { console.error(`Omni X pulse: ${q.min}–${q.max}`); process.exit(1); }
+  // the Omni XE is the same laser in an open frame
+  const models = LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models;
+  for (const lens of ["70 mm", "150 mm", "250 mm"]) {
+    const x = fromCatalog(profiles, "ComMarker", models.find((k) => k.model === `Omni X (${lens} lens)`)!, 12)!;
+    const xe = fromCatalog(profiles, "ComMarker", models.find((k) => k.model === `Omni XE (${lens} lens)`)!, 12)!;
+    if (JSON.stringify([x.galvo, x.bedW, x.bedH, x.kind]) !== JSON.stringify([xe.galvo, xe.bedW, xe.bedH, xe.kind])) { console.error(`Omni XE, ${lens}: not as the Omni X`); process.exit(1); }
+  }
 }
 const diode = fromCatalog(profiles, "Ortur", LASER_CATALOG.find((c) => c.maker === "Ortur")!.models.find((x) => x.model === "Aufero 2 S2")!, 10)!;
 ok(heldToRanges([makeLayer(0, { frequencyKhz: 99999 })], diode).held.length === 0, "fields a laser doesn't show aren't touched");

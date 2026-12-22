@@ -109,6 +109,8 @@ same laser as before, for every power. Where the data came from:
   mirrored an owner's text. The delays are PiLight's defaults, so they aren't in the file. PiLight doesn't send the
   pulse width to a UV source on a BSL card: how it's sent hasn't been recorded. Lenses as the Omni 1's (150 mm reaches
   165, 70 mm reaches 80).
+- The Omni XE is the open-frame Omni X with the same laser (the user, 2026-12-22; dealers' comparisons say so too), so it
+  has its own copy of the Omni X's settings, lenses and materials. Not tried on a real one.
 - Lens sizes are not all confirmed. Field calibration (Device Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 
