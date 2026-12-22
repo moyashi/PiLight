@@ -52,7 +52,8 @@ GRBL lasers (a common type of controller board) report alarms in the **Console**
   the design in, and check **Width** and **Height** in **Device Settings… ▸ Work Area & Motion**.
 - **"Reset while moving — position may be lost, re-home"**: home the laser before the next job.
 - **"Homing failed"**: the head didn't find its home switches. Check nothing blocks the head, and that the laser has
-  limit switches.
+  limit switches. The laser stays locked after this: press **Home** to try again, or type `$X` in the Console to
+  unlock it and use it without homing (turn off **Home when connected** in **Device Settings…** if it has no switches).
 
 ## The laser refuses a line of the job
 

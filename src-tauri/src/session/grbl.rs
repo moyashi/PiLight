@@ -471,7 +471,7 @@ pub(crate) fn grbl_alarm(l: &str) -> &'static str {
         1 => "Hard limit triggered — position lost, re-home",
         2 => "Move would exceed the work area (soft limit)",
         3 => "Reset while moving — position may be lost, re-home",
-        8 | 9 => "Homing failed",
+        8 | 9 => "Homing failed: the laser stays locked until it homes ($H) or you unlock it ($X)",
         _ => "Controller alarm",
     }
 }

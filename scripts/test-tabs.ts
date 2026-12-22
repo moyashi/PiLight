@@ -166,7 +166,11 @@ check(tabState(t1)!.connected && tabState(t1)!.session === 101, "the connected o
   };
   Object.assign(globalThis, { window: Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } } } }) });
   // the Move pane's Z buttons: + is always more room, by Reverse Z; only where Motorized Z is on and GRBL takes the jog
-  const { canJogZ, zLine } = await import("../src/lib/actions/laser");
+  const { canJogZ, zLine, startLines } = await import("../src/lib/actions/laser");
+  // on connecting: unlock a locked laser, then home if it's set to (PiLight#62)
+  const lines = (homeOnConnect: boolean, state?: string) => startLines({ homeOnConnect }, state).join(" ");
+  check(lines(true, "Alarm") === "$X $H" && lines(true, "Idle") === "$X $H" && lines(true) === "$X $H", "a laser that homes is unlocked first, then homed");
+  check(lines(false, "Alarm") === "$X" && lines(false, "Alarm:1") === "$X" && lines(false, "Idle") === "" && startLines(null, undefined).length === 0, "a locked laser that doesn't home is only unlocked; others get nothing");
   const zm = { ...laser("z", "Z"), controller: "grbl", family: "", motion: "gantry", zAxis: true, zReverse: false } as Machine;
   check(zLine(zm, 1) === "$J=G91 G21 Z1.000 F600" && zLine(zm, -0.1) === "$J=G91 G21 Z-0.100 F600", "Z up and down");
   check(zLine({ ...zm, zReverse: true }, 1) === "$J=G91 G21 Z-1.000 F600", "Reverse Z turns the buttons round");

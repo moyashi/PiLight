@@ -199,11 +199,11 @@ async function syncFromController(session: number) {
       log({ dir: "info", text: t("Updated from the laser: {v}.", { v: String(changed.join(", ")) }) });
     }
     // GRBL lasers home here, once PiLight knows whether the laser has homing ($22) switched on
-    if (getState().machine?.homeOnConnect && fresh()) home();
+    if (fresh()) unlockAndHome();
     return;
   }
   // the settings never came: go by what was saved
-  if (m0.homeOnConnect && fresh()) home();
+  if (fresh()) unlockAndHome();
 }
 
 /** Connect as a new connection with its own number, ending this laser's last one. The number is set first, so
@@ -712,7 +712,31 @@ export async function stopLaser() {
   });
 }
 
-export const home = () => api.sendLine(getState().session, "$H").catch((e) => toast(String(e), "error"));
+/** What a GRBL laser is sent once it's connected: many start locked by an alarm and won't move (Creality's Falcon A1, PiLight#62),
+ *  so unlock it, then home if it's set to (the user, 2026-12-22). A laser that isn't locked and doesn't home gets nothing. */
+export const startLines = (m: Pick<Machine, "homeOnConnect"> | null, state: string | undefined): string[] => {
+  const homes = !!m?.homeOnConnect;
+  return [...(homes || !!state?.startsWith("Alarm") ? ["$X"] : []), ...(homes ? ["$H"] : [])];
+};
+async function unlockAndHome() {
+  const { session, machine, status } = getState();
+  try {
+    for (const l of startLines(machine, status?.state)) await api.sendLine(session, l);
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+/** The Home button. A locked GRBL laser is unlocked first: some won't home otherwise (PiLight#62). */
+export const home = async () => {
+  const { session, machine, status } = getState();
+  try {
+    if (machine && capsFor(machine).grblCommands && status?.state?.startsWith("Alarm")) await api.sendLine(session, "$X");
+    await api.sendLine(session, "$H");
+  } catch (e) {
+    toast(String(e), "error");
+  }
+};
 
 export function jog(dx: number, dy: number, step: number, feed: number) {
   // design Y is down; machine Y direction depends on origin
