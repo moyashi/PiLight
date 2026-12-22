@@ -103,8 +103,8 @@ function NodeActions() {
       </div>
       {one && (
         <div className="grid2">
-          <Num label="X" unit="mm" pick="size" value={one.x} step={1} onChange={(x) => moveNodeTo(at[0][0], at[0][1], x, one.y)} />
-          <Num label="Y" unit="mm" pick="size" value={upY(one.y)} step={1} onChange={(y) => moveNodeTo(at[0][0], at[0][1], one.x, upY(y))} />
+          <Num label="X" unit="mm" pick="position" value={one.x} step={1} onChange={(x) => moveNodeTo(at[0][0], at[0][1], x, one.y)} />
+          <Num label="Y" unit="mm" pick="position" value={upY(one.y)} step={1} onChange={(y) => moveNodeTo(at[0][0], at[0][1], one.x, upY(y))} />
         </div>
       )}
     </>

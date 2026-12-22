@@ -360,8 +360,8 @@ function PropsBar() {
   return (
     <div className={`tb-fields ${none ? "off" : ""}`}>
       <div className="tb-col">
-        <Num label="X" unit="mm" pick="size" value={ax} step={1} onChange={(x) => updateItems(ids, (it) => translate(it, x - ax, 0))} hint={t("Distance of the anchor point from the left edge (see the 3 × 3 grid)")} />
-        <Num label="Y" unit="mm" pick="size" value={upY(ay)} step={1} onChange={(y) => updateItems(ids, (it) => translate(it, 0, upY(y) - ay))} hint={t("Height of the anchor point above the lower-left corner (see the 3 × 3 grid)")} />
+        <Num label="X" unit="mm" pick="position" value={ax} step={1} onChange={(x) => updateItems(ids, (it) => translate(it, x - ax, 0))} hint={t("Distance of the anchor point from the left edge (see the 3 × 3 grid)")} />
+        <Num label="Y" unit="mm" pick="position" value={upY(ay)} step={1} onChange={(y) => updateItems(ids, (it) => translate(it, 0, upY(y) - ay))} hint={t("Height of the anchor point above the lower-left corner (see the 3 × 3 grid)")} />
       </div>
       <button className={`tb-lock ${lock ? "on" : ""}`} title={lock ? t("Proportions locked — width and height change together") : t("Proportions unlocked")} onClick={() => { saveSizeLock(!lock); setLock(!lock); }}>
         <MenuIcon id={lock ? "size.lock" : "size.unlock"} />

@@ -216,8 +216,9 @@ open [Preferences](#preferences) and use **Units** on the **General** tab, where
   mm/s with millimeters and in/min with inches. The one you pick stays when you switch between millimeters and inches.
 
 To see one field in another unit, click its unit, such as **mm** or **mm/s**, in the **Layers** panel, the toolbar at the
-top or a shape, text or design tool's settings (a corner radius, for example), and pick from the list. PiLight remembers it for that field, whatever the units above are. **X**, **Y**, **Width** and
-**Height** switch together, and so do a layer's speeds. Pick the unit marked **default** to have the field follow the
+top or a shape, text or design tool's settings (a corner radius, for example), and pick from the list. PiLight remembers
+it for that field, whatever the units above are. **X** and **Y** switch together, **Width** and **Height** do too, and so
+do a layer's speeds. Pick the unit marked **default** to have the field follow the
 units above again. Units with nothing to switch to, such as **%** and **kHz**, can't be clicked.
 
 Rulers, other fields and readouts all follow your choice. Your designs themselves don't change: a 50 mm square stays
