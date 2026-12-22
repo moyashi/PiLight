@@ -391,6 +391,45 @@ fn a_job_after_a_failed_homing_is_seen_to_end() {
     }
 }
 
+/// A board that asks GRBL for its help text by itself (NEJE Master 2S Max, PiLight#136): the `ok` after it isn't taken for
+/// a job line's, so no more is sent than GRBL has room for. Help asked for in the Console still counts.
+#[test]
+fn help_nobody_asked_for_doesnt_answer_a_job_line() {
+    let app = tauri::test::mock_app();
+    let h = app.handle().clone();
+    let log = record(&h, &["laser-console", "laser-progress"]);
+    let (sent, says) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+    let link: Box<dyn Link> = Box::new(Scripted { sent: sent.clone(), says: says.clone() });
+    let (tx, rx) = channel();
+    let t = std::thread::spawn(move || run_grbl(h, link, Machine::default(), rx, Flow::grbl()));
+    let say = |s: &str| says.lock().unwrap().extend_from_slice(s.as_bytes());
+    let lines = || sent.lock().unwrap().iter().filter(|b| **b == b'G').count();
+    let settle = || std::thread::sleep(Duration::from_millis(150));
+    const HELP: &str = "[HLP:$$ $# $G $I $N $x=val $Nx=line $J=line $SLP $C $X $H ~ ! ? ctrl-x]\r\n";
+    // 16 bytes a line with its end: seven fit
+    tx.send(Cmd::Job((0..40).map(|i| format!("G1X{:04}Y0S100F6", i)).collect())).unwrap();
+    settle();
+    let n = lines();
+    assert_eq!(n, 7, "as many as fit");
+    for _ in 0..3 {
+        say(HELP);
+        say("<Run|MPos:0,0,0|FS:0,0>\r\nok\r\n");
+    }
+    settle();
+    assert_eq!(lines(), n, "the help's ok makes no room");
+    say("ok\r\n");
+    settle();
+    assert_eq!(lines(), n + 1, "a line's own does");
+    assert!(!console_has(&log.lock().unwrap(), "HLP"), "and it doesn't fill the Console");
+    tx.send(Cmd::Stop).unwrap();
+    tx.send(Cmd::Line("$".into())).unwrap();
+    settle();
+    say(HELP);
+    assert!(wait_for(&log, |ev| console_has(ev, "HLP")), "help asked for is shown");
+    tx.send(Cmd::Disconnect).unwrap();
+    t.join().unwrap();
+}
+
 /// The laser restarts in the middle of a job (a brown-out): the job has stopped, and says so.
 #[test]
 fn a_laser_that_restarts_ends_its_job() {

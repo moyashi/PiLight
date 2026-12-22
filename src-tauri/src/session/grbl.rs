@@ -40,6 +40,9 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         idle_since: None,
         told_unanswered: false,
         welcomed: false,
+        helps_asked: 0,
+        stray_help: false,
+        stray_ok: false,
     };
     super::run(&app, &rx, &mut s);
 }
@@ -68,7 +71,17 @@ struct Grbl {
     told_unanswered: bool,
     /// its welcome line has come (GRBL sends one when it starts, often because PiLight connected)
     welcomed: bool,
+    /// `$` lines PiLight sent (the Console), whose help text hasn't come yet
+    helps_asked: usize,
+    /// something else on the laser's serial line asks GRBL for its help text: a NEJE Master 2S Max's board, every five
+    /// seconds (PiLight#136, 2026-12-22)
+    stray_help: bool,
+    /// the next `ok` answers that, not a line of PiLight's
+    stray_ok: bool,
 }
+
+/// Room kept free in GRBL's buffer for the lines something else sends it (`$` and its line end).
+const STRAY_ROOM: usize = 4;
 
 /// Idle this long with lines unanswered: their answers aren't coming (a line lost on the way, a reset PiLight didn't
 /// see). Longer than any pause (G4) jobs have, which GRBL also reports as Idle.
@@ -116,6 +129,7 @@ impl<R: Runtime> Session<R> for Grbl {
         self.job_idx = 0;
         self.manual.clear();
         self.inflight.clear();
+        self.helps_asked = 0;
         if self.prog.running {
             self.prog.running = false;
             crate::session::emit(&h.app, "laser-progress", self.prog.clone());
@@ -137,7 +151,10 @@ impl<R: Runtime> Session<R> for Grbl {
 
     fn poll(&mut self, h: &Host<R>) -> Next {
         let app = h.app;
-        let flow = self.flow;
+        let mut flow = self.flow;
+        if self.stray_help {
+            flow.rx_limit = flow.rx_limit.saturating_sub(STRAY_ROOM);
+        }
         // ---- send (character-counting flow control)
         let used = |q: &VecDeque<(usize, Option<usize>, Instant)>| q.iter().map(|x| x.0).sum::<usize>();
         while let Some(l) = self.manual.front() {
@@ -150,6 +167,7 @@ impl<R: Runtime> Session<R> for Grbl {
                 return Next::Quit;
             }
             h.console("tx", l.clone());
+            self.helps_asked += usize::from(l.trim() == "$");
             self.inflight.push_back((l.len() + 1, None, Instant::now()));
         }
         while self.prog.running && self.job_idx < self.job.len() {
@@ -195,6 +213,22 @@ impl<R: Runtime> Session<R> for Grbl {
                     self.end_said = true;
                 }
             }
+            // Help nobody here asked for: its `ok` isn't for a line of PiLight's. Counted as one, PiLight sent more than
+            // GRBL had room for, and the job's lines arrived broken (error:25, error:3).
+            if line.starts_with("[HLP:") {
+                if self.helps_asked == 0 {
+                    self.stray_help = true;
+                    self.stray_ok = true;
+                    continue;
+                }
+                self.helps_asked -= 1;
+            }
+            if self.stray_ok && !line.starts_with('<') {
+                self.stray_ok = false;
+                if line == "ok" {
+                    continue;
+                }
+            }
             let prog = &mut self.prog;
             if !line.starts_with('<') {
                 self.idle_since = None;
@@ -233,6 +267,7 @@ impl<R: Runtime> Session<R> for Grbl {
                 // GRBL resets itself after an alarm: what it had is gone, and so are the answers (a failed homing's
                 // would otherwise be waited for for good, and the next job never counted as done)
                 self.inflight.clear();
+                self.helps_asked = 0;
                 if prog.running {
                     self.job.clear();
                     prog.running = false;
@@ -246,6 +281,7 @@ impl<R: Runtime> Session<R> for Grbl {
                 self.welcomed |= welcome;
                 if restarted {
                     self.inflight.clear();
+                    self.helps_asked = 0;
                     if prog.running {
                         self.job.clear();
                         prog.running = false;
@@ -266,6 +302,7 @@ impl<R: Runtime> Session<R> for Grbl {
             if front.2.elapsed() > limit {
                 let in_job = front.1.is_some();
                 self.inflight.clear();
+                self.helps_asked = 0;
                 if in_job && self.prog.running {
                     self.job.clear();
                     self.prog.running = false;
@@ -288,6 +325,7 @@ impl<R: Runtime> Session<R> for Grbl {
             let n = self.inflight.len();
             let of_job = self.prog.running && self.inflight.iter().any(|l| l.1.is_some());
             self.inflight.clear();
+            self.helps_asked = 0;
             h.console("error", format!("The laser is idle but never answered {n} line{}; PiLight carries on without.", if n == 1 { "" } else { "s" }));
             // a line the laser never got is a side missing from a shape (a square came out as a triangle, 2026-12-19)
             if of_job && !self.told_unanswered {
