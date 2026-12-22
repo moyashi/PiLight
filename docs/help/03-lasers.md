@@ -277,7 +277,8 @@ shows the manufacturer's value; press it to go back to that. When a newer device
 ### Z axis
 
 - **Motorized Z (head or bed)**: switch on if a motor can move the head or the bed up and down. Layers can then set a
-  focus offset and step down on each pass. Moves are relative to wherever focus is when the job starts.
+  focus offset and step down on each pass. Moves are relative to wherever focus is when the job starts. On GRBL lasers the **Move**
+  pane also gets **Z** ▲ ▼ buttons ([The Move pane](06-running-jobs.md#the-move-pane)).
 - **Reverse Z**: switch on if going deeper into the material is +Z on this laser (the bed moves up) rather than −Z.
 - **Max height (optional)**: the tallest object that fits under the head. Leave 0 if it doesn't matter.
 

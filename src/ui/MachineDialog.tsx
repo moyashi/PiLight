@@ -324,7 +324,7 @@ function MotionPage({ m, up }: DeviceTabProps) {
           <h3>{t("Z axis")}</h3>
           <div className="row">
             {capsFor(m).jobZ
-              ? <Toggle label={t("Motorized Z (head or bed)")} value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={t("Lets layers set a focus offset and step down each pass. Moves are relative to {v}", { v: String(m.options?.jobZ === "focus" ? t("where the laser focused when you last pressed Measure") : t("wherever focus is when the job starts")) })} />
+              ? <Toggle label={t("Motorized Z (head or bed)")} value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={t("Lets layers set a focus offset and step down each pass. Moves are relative to {v}", { v: String(m.options?.jobZ === "focus" ? t("where the laser focused when you last pressed Measure") : t("wherever focus is when the job starts")) }) + (capsFor(m).grblCommands ? `. ${t("The Move pane also gets Z up and down buttons")}` : "")} />
               : <div className="muted-text">{t("PiLight can't move this device's Z during a job yet.")}</div>}
             {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label={t("Reverse Z")} value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint={t("Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)")} />}
           </div>

@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.neje.max-4",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "NEJE",
   "model": "Max 4",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects. Switch it to GRBL mode first (NEJE's app can switch it away from GRBL).",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 750, "y": 460 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 750, "y": 460 }, "features": { "zAxis": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

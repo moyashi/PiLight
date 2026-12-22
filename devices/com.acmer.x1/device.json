@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.acmer.x1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Acmer",
   "model": "X1",
   "author": "PiLight",
@@ -13,7 +13,7 @@
     "workArea": { "x": 800, "y": 800 },
     "features": { "zAxis": true }
   },
-  "driver": { "id": "grbl", "settings": { "zReverse": true } },
+  "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} },
   "macros": [
     {

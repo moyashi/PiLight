@@ -5,7 +5,7 @@ import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
 import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
-import { canAutoFocus, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
+import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, jogZ, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
 import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
@@ -385,6 +385,10 @@ export function MovePane() {
   // a galvo steers the beam with mirrors: there's no head to jog or home
   const galvo = machine?.motion === "galvo";
   const rotary = !galvo && !!machine?.rotary?.enabled;
+  const running = useStore((s) => !!s.progress?.running);
+  // never the big steps: Z has little room, and nothing stops the head at the material
+  const zStep = Math.min(step, units === "in" ? 2.54 : 10);
+  const zBy = units === "in" ? `${+(zStep / 25.4).toFixed(3)} in` : `${zStep} mm`;
   return (
     <div className={galvo ? "pane-off" : undefined}>
       {galvo && <div className="pane-note muted-text">{t("Galvo lasers have no moving head to jog or home. Use Frame to see where a job will go.")}</div>}
@@ -422,6 +426,13 @@ export function MovePane() {
               <span className="field-label">{t("Rotary")}</span>
               <button disabled={!connected} onClick={() => rotaryJog(-1, step, jogFeed)} title={t("Turn the object so the design moves up")}>▲</button>
               <button disabled={!connected} onClick={() => rotaryJog(1, step, jogFeed)} title={t("Turn the object so the design moves down")}>▼</button>
+            </div>
+          )}
+          {canJogZ(machine) && (
+            <div className="jog-rot">
+              <span className="field-label">Z</span>
+              <button disabled={!connected || running} onClick={() => jogZ(zStep)} title={t("Z up {d}: more room between the head and the material", { d: zBy })}>▲</button>
+              <button disabled={!connected || running} onClick={() => jogZ(-zStep)} title={t("Z down {d}: the head and the material get closer. If they move apart, turn on Reverse Z in Device Settings", { d: zBy })}>▼</button>
             </div>
           )}
           <div className="jog-steps">

@@ -165,6 +165,12 @@ check(tabState(t1)!.connected && tabState(t1)!.session === 101, "the connected o
     return null;
   };
   Object.assign(globalThis, { window: Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } } } }) });
+  // the Move pane's Z buttons: + is always more room, by Reverse Z; only where Motorized Z is on and GRBL takes the jog
+  const { canJogZ, zLine } = await import("../src/lib/actions/laser");
+  const zm = { ...laser("z", "Z"), controller: "grbl", family: "", motion: "gantry", zAxis: true, zReverse: false } as Machine;
+  check(zLine(zm, 1) === "$J=G91 G21 Z1.000 F600" && zLine(zm, -0.1) === "$J=G91 G21 Z-0.100 F600", "Z up and down");
+  check(zLine({ ...zm, zReverse: true }, 1) === "$J=G91 G21 Z-1.000 F600", "Reverse Z turns the buttons round");
+  check(canJogZ(zm) && !canJogZ({ ...zm, zAxis: false }) && !canJogZ({ ...zm, motion: "galvo" }) && !canJogZ({ ...zm, controller: "ruida" }) && !canJogZ(null), "Z buttons only with a motorized Z on GRBL");
   const { openLightBurn } = await import("../src/lib/actions/lightburn");
   const { autosaveTick, offerRecovery, saveProject } = await import("../src/lib/actions/project");
   const front = () => tabLabels().find((l) => l.id === getState().tabId)!;

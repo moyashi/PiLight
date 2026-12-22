@@ -730,6 +730,18 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(ms.length > 300, `connection lists checked on ${ms.length} lasers`);
 }
 
+// makers' lasers with a motorized Z get the Move pane's Z buttons from the start (the user, 2026-12-22, PiLight#137). The Acmer X1's own focus
+// macro probes down with −Z, so it's not reversed
+{
+  const z = (maker: string, model: string) => {
+    const cm = LASER_CATALOG.find((c) => c.maker === maker)?.models.find((m) => m.model === model);
+    return cm ? fromCatalog(profiles, maker, cm, cm.powers[0]) : null;
+  };
+  const x1 = z("Acmer", "X1");
+  ok(!!x1?.zAxis && !x1.zReverse, "Acmer X1: motorized Z, up is +Z");
+  ok(!!z("NEJE", "Max 4")?.zAxis && !!z("Sculpfun", "S70 MAX")?.zAxis && z("Sculpfun", "S9")?.zAxis === false, "motorized Z only on the models that have one");
+}
+
 // the UI's controller / family checks (docs/PLUGINS.md §7) became driver capabilities and data: every catalog laser
 // and built-in profile (also with the other motion, and each laser kind) gets what the checks they replaced gave.
 // (The old checks, as they were in the UI and src/lib before 2026-12-06.) An xTool on no protocol family is left

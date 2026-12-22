@@ -178,6 +178,10 @@ The **Move** pane moves the head by hand. Moving the head in small steps is call
   home (limit) switches for this.
 - The step buttons set how far each jog goes: **0.1 mm**, **1 mm**, **10 mm** or **50 mm** (or **0.01 in**,
   **0.1 in**, **1 in** and **2 in** if you work in inches; choose units in **Preferences…**).
+- **Z** ▲ ▼ moves the head (or the bed) up and down, on GRBL lasers with a motorized Z. To get these buttons, turn on
+  **Motorized Z (head or bed)** in **Device Settings**. ▲ makes more room between the head and the material, ▼ brings
+  them closer. One press moves 10 mm (0.1 in) at most, whatever the step. Start with a small step: PiLight doesn't
+  know where the material is and won't stop the head before it. If ▲ goes the wrong way, turn on **Reverse Z**.
 - With a rotary turned on, **Rotary** ▲ ▼ turns the object by the step size, measured on its surface.
 
 Galvo lasers have no head to move, so the Move pane is greyed out on them. Use **Frame** to see where a job goes.

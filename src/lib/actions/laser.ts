@@ -728,6 +728,20 @@ export function rotaryJog(dir: 1 | -1, step: number, feed: number) {
   api.sendLine(getState().session, rotaryLine(dir * step, feed)).catch((e) => toast(String(e), "error"));
 }
 
+/** One Z jog: `up` mm more room between the head and the material (− = closer), by Reverse Z, as a job's Z steps go
+ *  (gcode.rs `z_dir`). Slow: Z screws are, and GRBL holds it to the laser's own Z speed. */
+export const zLine = (m: Machine, up: number) => `$J=G91 G21 Z${((m.zReverse ? -1 : 1) * up).toFixed(3)} F600`;
+
+/** The Move pane has Z buttons: Device Settings ▸ Motorized Z is on, and the laser takes GRBL's Z jogs (the user,
+ *  2026-12-22, PiLight#137). The other drivers' jogs are X and Y only. */
+export const canJogZ = (m: Machine | null | undefined) => !!m?.zAxis && m.motion !== "galvo" && capsFor(m).grblCommands;
+
+export function jogZ(up: number) {
+  const s = getState();
+  if (!s.machine || !s.connected || s.progress?.running || !canJogZ(s.machine)) return;
+  api.sendLine(s.session, zLine(s.machine, up)).catch((e) => toast(String(e), "error"));
+}
+
 /** Rotary test: turn the object once round (its circumference on the surface), then back to where it was.
  * A correct setup brings a mark on the object right round to where it started. */
 export function rotaryTest() {

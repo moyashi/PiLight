@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.acmer.x1-ultra",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Acmer",
   "model": "X1 Ultra",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 1250, "y": 2450 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 1250, "y": 2450 }, "features": { "zAxis": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} },
   "macros": [

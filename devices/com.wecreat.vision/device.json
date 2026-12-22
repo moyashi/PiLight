@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.wecreat.vision",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "manufacturer": "WeCreat",
   "model": "Vision",
   "author": "PiLight",
@@ -18,7 +18,8 @@
       "x": 420,
       "y": 290,
       "origin": "rearLeft"
-    }
+    },
+    "features": { "zAxis": true }
   },
   "driver": {
     "id": "grbl",

@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.atomstack.a70-pro",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Atomstack",
   "model": "A70 Pro",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [70], "workArea": { "x": 500, "y": 400 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [70], "workArea": { "x": 500, "y": 400 }, "features": { "zAxis": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

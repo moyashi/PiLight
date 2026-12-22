@@ -742,5 +742,7 @@ mod tests {
         e.take_output();
         assert_eq!(run(&mut e, "$J=G91 X500 F1000\n"), "error:15\r\n");
         assert_eq!(run(&mut e, "$J=G91 X5 F1000\n"), "ok\r\n");
+        // the Move pane's Z buttons (PiLight#137)
+        assert_eq!(run(&mut e, "$J=G91 G21 Z1.000 F600\n"), "ok\r\n");
     }
 }

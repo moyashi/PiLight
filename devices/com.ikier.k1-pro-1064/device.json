@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.ikier.k1-pro-1064",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "IKIER",
   "model": "K1 Pro 1064 nm",
   "author": "PiLight",
@@ -15,7 +15,8 @@
     "workArea": {
       "x": 410,
       "y": 410
-    }
+    },
+    "features": { "zAxis": true }
   },
   "driver": {
     "id": "grbl"

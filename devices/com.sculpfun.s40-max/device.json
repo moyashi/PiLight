@@ -1,13 +1,13 @@
 {
   "pidev": 1,
   "id": "com.sculpfun.s40-max",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Sculpfun",
   "model": "S40 MAX",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
   "verified": true,
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [40], "workArea": { "x": 830, "y": 800 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [40], "workArea": { "x": 830, "y": 800 }, "features": { "zAxis": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

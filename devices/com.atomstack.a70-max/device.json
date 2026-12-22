@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.atomstack.a70-max",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Atomstack",
   "model": "A70 Max",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [70], "workArea": { "x": 850, "y": 800 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [70], "workArea": { "x": 850, "y": 800 }, "features": { "zAxis": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }
