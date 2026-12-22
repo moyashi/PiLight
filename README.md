@@ -58,6 +58,39 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.34.0
+
+- **Pick a unit right at the field:** click the unit beside a speed or a length, such as mm/s, and choose another. It works in
+  the layer settings, the top toolbar and the shape settings, and each field remembers its own.
+- **Outline framing for galvo lasers:** the frame follows the outside of your shapes and letters instead of a box around them.
+  The earlier outline is now called the rubber band (⬠). The Virtual Laser window shows frames too.
+- **Colors become layers:** importing an SVG, PDF, AI or DXF file puts each color on its own layer, up to 100 layers. Pictures
+  inside an SVG come in too.
+- **Projects open in their own tab,** with the same laser selected but not connected, so the design you had open stays as it was.
+  **File ▸ Import LightBurn Project…** now does the same, and the tab gets the LightBurn file's name.
+- **Up and down buttons for a motorized Z:** they're in the **Move** pane on GRBL gantry lasers, once **Motorized Z** is on in
+  **Device Settings**. It's already on for 21 models.
+- **Smoother text:** small letters no longer get jagged outlines. This is lukasz-minta's work. Thank you!
+- **A faster font list:** it opens at once, even with hundreds of fonts.
+- **Two lasers in one machine:** **Laser source** is now at the top of the layer settings. The xTool F2 Ultra has run
+  its MOPA and diode lasers in one job, and is marked as working.
+- **Lasers that start locked:** when PiLight homes a GRBL laser on connecting, it unlocks it first. If homing fails, it unlocks the
+  laser again and tells you.
+- **Macros can be dragged** up and down to change their order.
+- **Air assist in Material Test:** a switch turns it on or off for the whole test.
+- **More lasers:** the Hansmaker F1 Pro, ComMarker Omni XE, NEJE Master 2S and Wizmaker Wand 12 W are new in the list. The
+  Wand, OMTech K40+ and Longer Ray5 are marked as working.
+- **Also:** new objects always start with their anchor at the bottom left. **Import Artwork…** is now called **Import Image…**. An
+  image's box shows only while it's selected. Calibration is off for xTool lasers, which don't need it. The NEJE Master 2S Max
+  should no longer stop with error 25 in the middle of a job. A laser that runs Marlin, which PiLight can't drive yet, is now named as such.
+
+**ComMarker Omni X owners:** its settings now follow ComMarker's manual, which can mirror the job compared with before. Frame first and
+check the direction before you start a job.
+
+Not tried on a real machine yet: outline framing, the Z buttons (try a small step first, in case up and down are swapped), unlocking
+on connecting, the NEJE Master 2S Max fix, the Marlin message, the new Omni X settings, and the Hansmaker F1 Pro, Omni XE and NEJE Master 2S.
+Stay at the machine, and start with a small job at low power.
+
 ### 0.33.0
 
 - **LightBurn pages:** a LightBurn 2.2 project with several pages now opens with the same pages in PiLight.
