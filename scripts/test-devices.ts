@@ -907,6 +907,14 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(!!seenDone(cal, none).field && !seenDone(cal, none).scale, "a lens calibration alone doesn't tick the scale off");
 }
 
+// xTool's galvos correct their own lens, and their jobs use none of PiLight's galvo settings: no tests that would do nothing (2026-12-22)
+for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
+  const g = fromCatalog(profiles, "xTool", LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === name)!)!;
+  const ids = checklistSteps(g).map((x) => x.id);
+  ok(!tabsFor(g, false).some((x) => ["lens", "redDot", "timing", "ruler"].includes(x)), `xTool ${name}: no galvo card calibration`);
+  ok(ids.length > 0 && !ids.includes("field") && !ids.includes("redDot") && !ids.includes("scale"), `xTool ${name}: a setup checklist without it (${ids.join(", ")})`);
+}
+
 // the Sculpfun V5: a UV galvo among the GRBL Sculpfuns, its 150 mm lens confirmed by an owner (2026-12-20)
 {
   const v = LASER_CATALOG.find((c) => c.maker === "Sculpfun")!.models.filter((x) => x.model.startsWith("V5"));

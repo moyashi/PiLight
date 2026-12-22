@@ -3022,7 +3022,7 @@
  "Then take a photo of the whole sheet, from above, in even light without shadows or glare. Standing back a little and using the phone's 2× lens gives a straighter picture. Send it to this computer (AirDrop, email…) and drop it on the picture.": "然后在均匀光线下从正上方拍摄整张纸，避免阴影和反光。稍微退后并使用手机的 2× 镜头，照片会更正。将照片发送到这台电脑（AirDrop、邮件…），然后拖放到图片上。",
  "There are too many shapes to outline one by one, so this frames the rubber band round them.": "形状太多，无法逐个走轮廓，因此改为沿包围它们的橡皮筋走边框。",
  "There's already a theme called “": "已有主题名为“",
- "There's nothing to calibrate on this laser: it has no camera and isn't a galvo.": "此激光器无需校准：它没有摄像头，也不是振镜。",
+ "There's nothing to calibrate on this laser.": "此激光器无需校准。",
  "These also change the layer's": "这些设置也会更改此图层的",
  "These point at this copy of PiLight. If you move it or install it somewhere else, copy them again.": "这些内容指向此份 PiLight。如果移动它或安装到其他位置，请重新复制。",
  "They extend past the work area — move or nest them before cutting.": "它们超出工作区——切割前请移动或排版。",

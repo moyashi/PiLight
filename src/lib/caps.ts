@@ -167,4 +167,4 @@ export function rotaryRefused(s: { connKind?: string | null; machine?: Machine |
 }
 
 /** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Device Settings ▸ Advanced. */
-export const galvoCard = (m: Machine) => m.motion === "galvo" && !capsFor(m).gcodeJobs;
+export const galvoCard = (m: Machine) => m.motion === "galvo" && capsFor(m).galvoCard;

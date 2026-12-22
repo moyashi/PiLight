@@ -136,7 +136,7 @@ export function CalibrateDialog() {
           </nav>
         )}
         <div className="calibrate-body">
-          {!cur && <p className="muted-text">{t("There's nothing to calibrate on this laser: it has no camera and isn't a galvo.")}</p>}
+          {!cur && <p className="muted-text">{t("There's nothing to calibrate on this laser.")}</p>}
           {cur === "position" && <PositionTab m={m} page={page} />}
           {cur === "ruler" && (galvoCard(m) ? <GalvoScaleTab m={m} page={page} /> : <RulerTab m={m} page={page} />)}
           {cur === "lens" && <LensTab m={m} />}
