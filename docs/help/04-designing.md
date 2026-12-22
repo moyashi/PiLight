@@ -654,12 +654,16 @@ Pictures go on an Image layer (a new one is made if there isn't one). They start
 
 PiLight reads LightBurn project files (.lbrn and .lbrn2), so you can keep using designs you already have.
 
-- **File ▸ Open Project…** opens one as a new design, with its layers and their settings. It isn't a PiLight file, so
-  **Save** asks where to keep it as a PiLight project.
-- **File ▸ Import LightBurn Project…** (or **Import Artwork…**) adds its layers and objects to the design that's open.
+- **File ▸ Import LightBurn Project…** starts a new project from it, with its layers and their settings. If you already have a
+  design open, the new project gets a tab of its own.
+- **File ▸ Open Project…** does the same.
+- **File ▸ Import Artwork…**, or dropping the file onto the window, adds its layers and objects to the design that's open.
 
-A project with several pages (LightBurn 2.2) keeps them: **Open** makes each LightBurn page a PiLight page with the same
-name, each with the project's layers. **Import** puts the first page on the page you're on and adds the others after it.
+With the first two, the new project has the LightBurn project's name. It isn't a PiLight file yet, so **Save** asks where to
+keep it and suggests that name.
+
+A project with several pages (LightBurn 2.2) keeps them: each LightBurn page becomes a PiLight page with the same
+name, with the project's layers. **Import Artwork…** puts the first page on the page you're on and adds the others after it.
 
 Each LightBurn layer becomes a PiLight layer with its settings (sub-layers too). LightBurn's tool layers, T1 and T2,
 become **Tool** layers, which the laser never runs. Shapes, pictures and groups keep

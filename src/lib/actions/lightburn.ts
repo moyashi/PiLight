@@ -4,7 +4,6 @@
 import { t } from "../i18n";
 import { workArea } from "../workArea";
 import { toSub } from "../subLayers";
-import { ask } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { isToolCut, lbColor, lbName, lbrnPlace, parseLbrn, type LbBarcode, type LbProject } from "../lbrn";
 import { BAR_NAMES, defaultBarcode, is2dBarcode } from "./text";
@@ -14,6 +13,7 @@ import { translate } from "../geom";
 import { cacheImage } from "./importing";
 import { clearAutosave } from "./project";
 import { addRecent } from "../recent";
+import { nameFrom } from "../projectName";
 import { freeLayerColor } from "../layerColors";
 
 export const isLightBurnFile = (path: string) => /\.lbrn2?$/i.test(path);
@@ -141,21 +141,21 @@ async function pagesFrom(p: LbProject, from: number, at: Pt): Promise<{ pages: P
   return { pages, items: all };
 }
 
-/** File ▸ Open: the LightBurn project becomes a new, unsaved design with just its layers, and its pages. */
+/** File ▸ Open and File ▸ Import LightBurn Project: it becomes a new, unsaved design in the tab in front, with just its
+ *  layers, and its pages. The caller has seen to it that the tab is empty (`tabForOpening`). */
 export async function openLightBurn(path: string) {
   try {
-    if (getState().dirty && getState().doc.items.length && !(await ask(t("Discard unsaved changes?"), { title: t("Open LightBurn Project"), kind: "warning" }))) return;
     const { name, p } = await read(path);
     const at = placing(p);
     const { pages, items } = await pagesFrom(p, 0, at);
     // one page: named after the file, as before
-    if (pages.length === 1) pages[0].name = name.replace(/\.lbrn2?$/i, "");
+    if (pages.length === 1) pages[0].name = nameFrom(name) ?? name;
     const layers = pages[0].doc.layers.length;
     resetHistory();
     clearAutosave();
     setPages(pages, pages[p.currentPage]?.id ?? pages[0].id);
-    // not a PiLight file: Save asks where to keep it
-    setState({ projectPath: null, dirty: true, series: { kind: "idle" } });
+    // not a PiLight file: Save asks where to keep it, under the LightBurn project's name (issue 132)
+    setState({ projectPath: null, projectName: nameFrom(path), dirty: true, series: { kind: "idle" } });
     addRecent(path);
     toast(summary(name, p, layers, items, at.centered));
   } catch (e) {
@@ -163,7 +163,7 @@ export async function openLightBurn(path: string) {
   }
 }
 
-/** File ▸ Import: the project's layers are added to the design's, its objects placed on them. */
+/** File ▸ Import Artwork, or dropped on the window: the project's layers are added to the design's, its objects placed on them. */
 export async function importLightBurn(path: string) {
   try {
     const { name, p } = await read(path);

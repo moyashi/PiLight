@@ -12,6 +12,7 @@ import type { Doc, ImageItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
 import { isLightBurnFile, openLightBurn } from "./lightburn";
 import { addRecent, dropRecent } from "../recent";
+import { designName } from "../projectName";
 
 // ---------------------------------------------------------------- project
 
@@ -36,18 +37,18 @@ export async function newProject() {
   clearAutosave();
   setPages([{ id: newPageId(), name: "Page 1", doc }], "");
   // a series repeats the design it began with
-  setState({ projectPath: null, dirty: false, series: { kind: "idle" } });
+  setState({ projectPath: null, projectName: null, dirty: false, series: { kind: "idle" } });
 }
 
 /** Save the design (false: not saved, e.g. the file dialog was cancelled). */
 export async function saveProject(as = false): Promise<boolean> {
   let path = getState().projectPath;
   if (!path || as) {
-    path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: "Untitled.pilight" });
+    path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: `${designName(getState()) ?? "Untitled"}.pilight` });
     if (!path) return false;
   }
   await api.writeText(path, JSON.stringify(projectFile()));
-  setState({ projectPath: path, dirty: false });
+  setState({ projectPath: path, projectName: null, dirty: false });
   addRecent(path);
   clearAutosave();
   toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
@@ -85,7 +86,7 @@ function projectFile(): ProjectFile {
 }
 
 /** Put a project file into the editor. */
-async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean) {
+async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean, name: string | null = null) {
   if (f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error("Not a PiLight project");
   // projects saved before a setting existed get its default
   const fix = (d: Doc): Doc => ({ ...d, layers: d.layers.map((l, i) => makeLayer(i, l)), items: ownIds(d.items) });
@@ -96,10 +97,18 @@ async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boole
     await api.importImage(url, id);
     await cacheImage(id, url);
   }
-  const m = getState().machines.find((x) => x.id === f.machineId);
+  let m = getState().machines.find((x) => x.id === f.machineId);
+  // a connected laser stays the tab's: jobs go to it, so they must be planned for it
+  const now = getState();
+  if (now.connected && m && m.id !== now.machine?.id) {
+    toast(t("This project was made for {laser}. {now} is connected, so it stays the laser in this tab.", { laser: m.name, now: now.machine?.name ?? "" }), "info");
+    m = undefined;
+  }
+  // another laser: its own connection with it
+  const c = m && m.id !== now.machine?.id ? connectionOf(m) : null;
   resetHistory();
   setPages(pages, f.page ?? "");
-  setState({ projectPath: path, dirty, series: { kind: "idle" }, ...(m ? { machine: m } : {}) });
+  setState({ projectPath: path, projectName: path ? null : name, dirty, series: { kind: "idle" }, ...(m ? { machine: m } : {}), ...(c ? { connKind: c.kind, address: c.address } : {}) });
 }
 
 // ---------------------------------------------------------------- autosave / recovery, per laser tab
@@ -115,6 +124,8 @@ interface TabSave {
   connKind: ConnKind;
   address: string;
   projectPath: string | null;
+  /** what the unsaved work is called while it has no file (`designName`) */
+  projectName?: string;
   /** the unsaved work, when there is some */
   project?: ProjectFile;
 }
@@ -139,7 +150,7 @@ function session(unsaved: boolean): Session {
           machineId: ts.machine?.id,
           ...realLink(ts),
           projectPath: ts.projectPath,
-          ...(work ? { project: projectFile() } : {}),
+          ...(work ? { project: projectFile(), ...(ts.projectName ? { projectName: ts.projectName } : {}) } : {}),
         };
       })!,
   );
@@ -272,7 +283,7 @@ export async function offerRecovery() {
   if (unsaved.length) {
     const when = ses.savedAt ? new Date(ses.savedAt).toLocaleString() : "";
     const yes = await ask(
-      t("PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => fileName(x.projectPath)).join(", "), when }),
+      t("PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => (x.projectPath ? fileName(x.projectPath) : x.projectName ?? t("Untitled"))).join(", "), when }),
       { title: t("Recover unsaved work"), kind: "warning", okLabel: t("Recover"), cancelLabel: t("Discard") },
     );
     if (!yes) for (const x of unsaved) delete x.project;
@@ -300,7 +311,7 @@ export async function offerRecovery() {
     await holdTab(async () => {
       try {
         if (x.project) {
-          await loadProjectFile(x.project, x.projectPath, true);
+          await loadProjectFile(x.project, x.projectPath, true, x.projectName ?? null);
           recovered = true;
         } else if (x.projectPath) {
           await loadProjectFile(JSON.parse(await api.readText(x.projectPath)) as ProjectFile, x.projectPath, false);
@@ -314,6 +325,14 @@ export async function offerRecovery() {
   if (recovered) toast(t("Recovered. Save it to keep it."));
   lastAutosave = "";
   void writeSession();
+}
+
+/** File ▸ Import LightBurn Project… (the user, 2026-12-21): only LightBurn files, each a new project named after
+ *  its file, in a tab as Open has it (2026-12-22). Import Artwork… adds one to the open design. */
+export async function importLightBurnDialog() {
+  const r = await open({ multiple: true, filters: [{ name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] }] });
+  if (!r) return;
+  for (const path of Array.isArray(r) ? r : [r]) await openProjectFile(path);
 }
 
 export async function openProject() {
@@ -354,8 +373,9 @@ export function openWaitingFiles() {
 /** one file after another, also when more come in meanwhile */
 let opening = Promise.resolve();
 
+/** Open it in the tab in front if that's empty, else in a new tab with the same laser: several files can be open for one
+ *  laser, and unsaved work is never in the way (the user, 2026-12-22). The tab is held in front while it loads. */
 async function openProjectFile(path: string) {
-  // into the tab in front if it's empty, else a new tab (laser tabs); held in front while it loads
   if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");
   await holdTab(async () => {
     if (isLightBurnFile(path)) return openLightBurn(path);

@@ -353,11 +353,17 @@ your list.
 | Save under a new name or place | **File ▸ Save Project As…** (**⇧⌘S** / Ctrl+Shift+S) |
 
 On a Mac or Windows PC you can also double-click a **.pilight** file: PiLight starts and opens it. If PiLight is already
-running, the project opens there, or PiLight shows the tab that already has it.
+running, the project opens there in a tab of its own, or PiLight shows the tab that already has it.
 
 **Open Project…** opens PiLight projects and LightBurn projects (**.lbrn2** and **.lbrn**). A LightBurn project
-opens as a new, unsaved design; save it to keep it as a PiLight project. If the tab in front is empty, the project
-opens there; otherwise it opens in a new tab.
+opens as a new, unsaved design with the same name; save it to keep it as a PiLight project.
+
+If the tab in front is empty, the project opens there. Otherwise it opens in a new tab, and the design you had open stays in
+its own. The new tab has the laser the project was made for, if it's on your list, or else the same laser as the tab you
+were in, so you can have several files open for one laser. A laser connects in one tab at a time: disconnect it in one tab
+before you connect it in another.
+
+If the empty tab has a laser connected, that stays its laser, even when the project was made for another one.
 
 **New Project** asks first if you have unsaved changes.
 

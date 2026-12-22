@@ -335,7 +335,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     const counts = new Map<string, number>();
     for (const it of s.doc.items) counts.set(it.layerId, (counts.get(it.layerId) ?? 0) + 1);
     return {
-      project: s.projectPath?.split(/[\\/]/).pop() ?? "Untitled (not saved yet)",
+      project: s.projectPath?.split(/[\\/]/).pop() ?? `${s.projectName ?? "Untitled"} (not saved yet)`,
       unsaved_changes: s.dirty,
       page: s.pages.find((p) => p.id === s.pageId)?.name, pages: s.pages.length,
       units_note: `All values are mm (the user sees ${s.units === "in" ? "inches" : "mm"}).`,

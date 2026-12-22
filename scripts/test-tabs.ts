@@ -149,6 +149,95 @@ check(tabForNewLaser() && getState().tabs.length === n + 1 && !getState().connec
 check(tabForNewLaser() && getState().tabs.length === n + 1, "nothing connected: the tab in front will do");
 check(tabState(t1)!.connected && tabState(t1)!.session === 101, "the connected one stays connected in its tab");
 
+// a LightBurn project keeps its name (issue 132): on its tab, as the name Save suggests, and after a crash
+{
+  const LB = '<LightBurnProject><CutSetting type="Cut"><index Value="0"/><name Value="C00"/></CutSetting><Shape Type="Rect" CutIndex="0" W="20" H="10" Cr="0"><XForm>1 0 0 1 50 50</XForm></Shape></LightBurnProject>';
+  let suggested = "", saveTo: string | null = null, kept = "", asked = "", opened: string | string[] | null = "/Users/me/Designs/Sign.lbrn2", text = LB, connects = 0, waiting: string[] = [];
+  const invoke = async (cmd: string, args: Record<string, never> = {}) => {
+    if (cmd === "connect") connects++;
+    if (cmd === "read_text_file") return text;
+    if (cmd === "take_open_files") return waiting.splice(0);
+    if (cmd === "plugin:dialog|save") return (suggested = (args as { options?: { defaultPath?: string } }).options?.defaultPath ?? ""), saveTo;
+    if (cmd === "appdata_save") return void ((args as { name?: string }).name === "autosave.pilight" && (kept = (args as { json: string }).json));
+    if (cmd === "appdata_load") return kept;
+    if (cmd === "plugin:dialog|open") return opened;
+    if (cmd.startsWith("plugin:dialog|")) return (asked = JSON.stringify(args)), "Recover";
+    return null;
+  };
+  Object.assign(globalThis, { window: Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } } } }) });
+  const { openLightBurn } = await import("../src/lib/actions/lightburn");
+  const { autosaveTick, offerRecovery, saveProject } = await import("../src/lib/actions/project");
+  const front = () => tabLabels().find((l) => l.id === getState().tabId)!;
+  switchTab(newLaserTab()!);
+  check(front().file === "Untitled", "a new tab is Untitled");
+  await openLightBurn("/Users/me/Designs/Coaster v1.2.lbrn2");
+  check(getState().doc.items.length === 1 && front().file === "Coaster v1.2" && front().dirty && getState().projectPath === null, `an opened LightBurn project keeps its name, unsaved (${front().file})`);
+  check(!(await saveProject()) && suggested === "Coaster v1.2.pilight" && front().file === "Coaster v1.2", `Save suggests it, and canceling keeps it (${suggested})`);
+  await autosaveTick();
+  const tab = JSON.parse(kept).tabs.find((x: { projectName?: string }) => x.projectName);
+  check(tab?.projectName === "Coaster v1.2" && tab.project && !tab.projectPath, "the autosave remembers the name");
+  saveTo = "/Users/me/Designs/Other.pilight";
+  check((await saveProject()) && front().file === "Other" && getState().projectName === null, "once saved, the file's name is the design's");
+  kept = JSON.stringify({ app: "PiLight", kind: "tabs", savedAt: 1, front: 0, tabs: [tab] });
+  await offerRecovery();
+  check(asked.includes("Coaster v1.2") && front().file === "Coaster v1.2", `recovered after a crash, it still has its name (${front().file}; ${asked.slice(0, 120)})`);
+  // opening or importing a project: a new tab with the same laser, unsaved work left alone in its own, nothing asked
+  // (the user, 2026-12-22)
+  const { importLightBurnDialog, openProject, openRecent, openWaitingFiles } = await import("../src/lib/actions/project");
+  setState({ machines: [laser("co2", "CO2"), laser("fiber", "Fiber")] });
+  // Preferences ▸ connect automatically on: a project that opens still doesn't connect (the user, 2026-12-22)
+  const { getPrefs, setPrefs } = await import("../src/lib/prefs");
+  const prefsWere = getPrefs();
+  setPrefs({ ...prefsWere, autoConnect: true });
+  const PI = JSON.stringify({ app: "PiLight", version: 1, machineId: "gone", doc: { ...getState().doc, items: [square("theirs")] }, images: {} });
+  const BOX = "/Users/me/Designs/Box.pilight", LBOX = "/Users/me/Designs/Box.lbrn2";
+  const doubleClick = async () => {
+    waiting = [`${opened}`.replace("Box", "Box ")];
+    openWaitingFiles();
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  for (const [how, file, act] of [
+    ["Open Project", BOX, openProject],
+    ["Open Recent", BOX, () => openRecent(BOX)],
+    ["Open Project with a LightBurn file", LBOX, openProject],
+    ["Import LightBurn Project", LBOX, importLightBurnDialog],
+    ["a double-clicked project", BOX, doubleClick],
+  ] as [string, string, () => Promise<void>][]) {
+    switchTab(newLaserTab()!);
+    const work = getState().tabId, had = getState().tabs.length;
+    commit({ ...getState().doc, items: [square("mywork")] });
+    setState({ machine: laser("fiber", "Fiber"), connected: true });
+    opened = file; text = file === LBOX ? LB : PI; asked = "";
+    await act();
+    const kept = tabState(work)!;
+    check(asked === "" && getState().tabId !== work && getState().tabs.length === had + 1 && front().file.trim() === "Box", `${how}: opens in a new tab, nothing asked`);
+    check(front().laser === "Fiber" && !getState().connected, `${how}: with the same laser, not connected (${front().laser})`);
+    check(kept.dirty && kept.connected && kept.doc.items.length === 1 && kept.doc.items[0].id === "mywork", `${how}: the unsaved design and its connection stay in their own tab`);
+  }
+  // no file picked: nothing happens
+  opened = null;
+  const n0 = getState().tabs.length;
+  await openProject();
+  await importLightBurnDialog();
+  check(getState().tabs.length === n0, "no file picked: no new tab");
+  opened = ["/a/One.lbrn2", "/a/Two.lbrn2"]; text = LB;
+  await importLightBurnDialog();
+  check(getState().tabs.length === n0 + 2 && ["One", "Two"].every((f) => tabLabels().some((l) => l.file === f)), "two LightBurn files picked at once: a tab each");
+  const n1 = getState().tabs.length;
+  // a project made for a laser on the list gets that one; an empty tab is used, and keeps a laser connected there
+  opened = BOX; text = PI.replace('"gone"', '"co2"');
+  await openProject();
+  check(front().laser === "CO2" && getState().tabs.length === n1 + 1, "a project made for another laser on the list gets that one");
+  switchTab(newLaserTab()!);
+  setState({ machine: laser("fiber", "Fiber"), connected: true });
+  const empty = getState().tabId;
+  await openProject();
+  check(getState().tabId === empty && front().file === "Box" && front().laser === "Fiber" && getState().connected, "an empty tab is used, and a laser connected there stays");
+  await new Promise((r) => setTimeout(r, 50));
+  check(getPrefs().autoConnect && connects === 0, `no project connects its laser by opening (${connects})`);
+  setPrefs(prefsWere);
+}
+
 if (failed) {
   console.error(`${failed} tab check(s) failed.`);
   process.exit(1);

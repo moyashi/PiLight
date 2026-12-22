@@ -69,6 +69,8 @@ export interface AppState {
   generating: boolean;
   genError: string | null;
   projectPath: string | null;
+  /** a design with no project file yet: the name of the LightBurn project it was opened from (`designName`) */
+  projectName: string | null;
   dirty: boolean;
   connected: boolean;
   connKind: ConnKind;
@@ -335,6 +337,7 @@ let state: AppState = {
   generating: false,
   genError: null,
   projectPath: null,
+  projectName: null,
   dirty: false,
   connected: false,
   connKind: "virtual",
@@ -647,7 +650,7 @@ export function setPages(pages: Page[], activeId: string) {
  *  app's, whichever tab is in front. */
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
-  "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
+  "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
   "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",

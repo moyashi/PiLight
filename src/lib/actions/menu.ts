@@ -10,12 +10,12 @@ import { t } from "../i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, enterGroup, exitGroup, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection } from "./arrange";
 import { openLaserTest, openSetupChecklist, openHelp, reportIssue } from "./help";
-import { importDialog, importLightBurnDialog } from "./importing";
+import { importDialog } from "./importing";
 import { openSimWindow } from "../simLink";
 import { simulating } from "../connKinds";
 import { connectOrOffer, simulateLaser, disconnectLaser, exportMachineFile, frameJob, home, materialTest, pauseResume, startJob, stopLaser } from "./laser";
 import { exportArtworkSvg } from "./printAndCut";
-import { chooseLanguage, newProject, openProject, openRecent, requestClose, saveProject } from "./project";
+import { chooseLanguage, importLightBurnDialog, newProject, openProject, openRecent, requestClose, saveProject } from "./project";
 import { startTangentCircles } from "./tangent";
 import { breakApart, cleanUp, combineSelection, convertToPath, maskImage, ungroupOrBreakApart } from "./shapes";
 
