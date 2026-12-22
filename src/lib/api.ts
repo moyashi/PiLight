@@ -167,6 +167,10 @@ export const api = {
   galvoCalRuler: (machine: Machine, paper: Paper, lengths: RulerLengths) => invoke<CalFit>("galvo_cal_ruler", { machine, paper, lengths }),
   frameJob: (session: number, gcode: string) => invoke<void>("frame_job", { session, gcode }),
   frameXtoolV2: (session: number, path: [number, number][], machine: Machine, thickness: number) => invoke<void>("frame_xtool_v2", { session, path, machine, thickness }),
+  /** the outer edges of what burns (design mm), moved by `Output.moved`; none: too much to trace */
+  silhouette: (doc: Doc, machine: Machine, moved: [number, number]) => invoke<[number, number][][]>("silhouette", { doc, machine, moved }),
+  /** galvo lasers: trace these shapes one after another, until Stop */
+  frameShapes: (session: number, shapes: [number, number][][], machine: Machine, thickness: number) => invoke<void>("frame_shapes", { session, shapes, machine, thickness }),
   /** the virtual laser's playback speed: for connection `session` (if given) and the next one */
   setSimSpeed: (speed: number, session?: number) => invoke<void>("set_sim_speed", { speed, session: session || null }),
   setOpenPanels: (panes: string[]) => invoke<void>("set_open_panels", { panes }),

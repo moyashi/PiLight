@@ -384,11 +384,11 @@ pub fn build_job_zip(job: &Job, m: &Machine, focus: Focus) -> Result<Vec<u8>, St
 /// F6000. Studio uses its own offset frame (`useOffset`); here the offset is off (as in
 /// PiLight's jobs, which burn exactly where the file says) and the head path is moved by the
 /// red dot's offset instead: the dot sits behind and left of the beam (dot = beam − offset),
-/// so the beam goes to path + offset and the dot traces `path` (design mm). Points the head
+/// so the beam goes to path + offset and the dot traces each of `shapes` (design mm). Points the head
 /// can't reach are clamped to the bed; `frame_reach` says whether any were.
 /// Uploaded as `border.zip` and started on the machine's button (`type: FRAME`).
-pub fn build_frame_zip(path: &[(f64, f64)], m: &Machine, focus: Focus, dot_offset: (f64, f64)) -> Result<Vec<u8>, String> {
-    if path.len() < 2 {
+pub fn build_frame_zip(shapes: &[crate::silhouette::Trace], m: &Machine, focus: Focus, dot_offset: (f64, f64)) -> Result<Vec<u8>, String> {
+    if !shapes.iter().any(|s| s.len() >= 2) {
         return Err("nothing to frame".into());
     }
     let v = focus.v()?;
@@ -410,11 +410,11 @@ pub fn build_frame_zip(path: &[(f64, f64)], m: &Machine, focus: Focus, dot_offse
         let (x, y) = m.to_machine(px, py);
         ((x + dot_offset.0).clamp(0.0, m.bed_w), (y + dot_offset.1).clamp(0.0, m.bed_h))
     };
-    let (x0, y0) = head(path[0].0, path[0].1);
-    g.push_str(&format!("G0X{}Y{}\n", num(x0), num(y0)));
-    for (i, &(px, py)) in path.iter().enumerate().skip(1) {
+    for (i, &(px, py)) in shapes.iter().flat_map(|s| s.iter().enumerate()) {
         let (x, y) = head(px, py);
-        if i == 1 {
+        if i == 0 {
+            g.push_str(&format!("G0X{}Y{}\n", num(x), num(y)));
+        } else if i == 1 {
             g.push_str(&format!("G1X{}Y{}S0F6000\n", num(x), num(y)));
         } else {
             g.push_str(&format!("G1X{}Y{}\n", num(x), num(y)));
@@ -544,7 +544,7 @@ mod tests {
     fn frame_zip_like_studio() {
         let m = crate::machine::presets().into_iter().find(|m| m.id == "xtool-x1").unwrap();
         let path = [(214.931, 188.761), (267.477, 188.761), (267.477, 198.705), (214.931, 198.705), (214.931, 188.761)];
-        let zip = build_frame_zip(&path, &m, Focus::default(), (76.599, 50.003)).unwrap();
+        let zip = build_frame_zip(&[path.to_vec()], &m, Focus::default(), (76.599, 50.003)).unwrap();
         let text = String::from_utf8_lossy(&zip);
         assert!(text.contains("galvo.gc") && text.contains("motor.gc") && !text.contains("task_multi"));
         assert!(text.contains("# JS001 WALKBORDER VECTOR START"));

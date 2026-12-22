@@ -152,6 +152,10 @@ simulation and the laser by itself, and doesn't start simulating again the next 
 > **Note:** The simulation shows your design, the order and path it burns in and roughly how it will look. It doesn't test
 > the connection to your laser, or how your material really burns. Burn a small test on scrap first.
 
+**Frame** works here too: the window shows the frame's path in red, with the red dot going round it. On most galvo lasers
+it goes on until you press **Framing…** again, as on the laser itself. The dot is slower than a real one, so you can
+follow it.
+
 If you close the window, **View ▸ Virtual Laser** (**⌘2** / Ctrl+2) brings it back, burns and all.
 
 In the Virtual Laser window, drag to turn the view, right-drag to move it, and scroll to zoom. Along the bottom:

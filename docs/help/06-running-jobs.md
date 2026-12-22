@@ -120,8 +120,11 @@ Each laser keeps its own macros. The same **Macros ▾** button is in the **Cons
 button to its left chooses what's traced:
 
 - **▭**: the job's bounding box (the rectangle round everything).
-- **⬠**: the outline round everything that burns, like a rubber band stretched round it. This shows round or odd
+- **⬠** (rubber band): one line stretched round everything that burns, like a rubber band. This shows round or odd
   shapes better.
+- **Outline** (a letter's outline, galvo lasers only; LightBurn calls it contour framing): the outer edge of each shape by
+  itself. A circle frames as a circle and text as its letters. Anything inside another shape isn't traced, so text in a
+  rectangle frames as the rectangle. A job with too many small shapes to follow frames with the rubber band instead.
 
 Things on a **Tool** layer are never engraved but are framed when their layer's output is on, so a guide or jig
 outline shows you where the work goes. They don't change where the job is placed: **Current position** and **User

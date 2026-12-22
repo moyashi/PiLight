@@ -28,6 +28,7 @@ pub mod ruida;
 pub mod ruida_job;
 pub mod topwisdom_job;
 pub mod shapes;
+pub mod silhouette;
 pub mod trace;
 pub mod trocen_job;
 pub mod xcam;
@@ -74,6 +75,8 @@ pub struct Output {
     /// convex hull of everything that burns (design mm, clockwise on screen),
     /// for "rubber band" framing
     pub hull: Vec<[f64; 2]>,
+    /// how far "Start From" moved the job from where it's drawn, mm (`silhouette::silhouette` moves its shapes as far)
+    pub moved: [f64; 2],
 }
 
 fn none(n: &usize) -> bool {
@@ -105,7 +108,7 @@ impl Hull {
 }
 
 pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Output, String> {
-    let (job, notes) = plan::plan_noted(doc, machine, images)?;
+    let (job, notes, moved) = plan::plan_noted(doc, machine, images)?;
     // everything that takes going through the moves, in one go: a big picture's are made each time they're read
     let total: usize = job.sections.iter().map(|s| s.moves.len()).sum();
     let mut stats = gcode::Stats::new();
@@ -237,7 +240,7 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
     let layer_ids = job.sections.iter().map(|s| s.layer.id.clone()).collect();
     let hull = geom::convex_hull(hull.0);
     let preview_of = if total > MAX_PREVIEW { total } else { 0 };
-    Ok(Output { gcode, binary, stats, preview, preview_of, listed_only: listed < total, layer_ids, warnings, off_bed, hull })
+    Ok(Output { gcode, binary, stats, preview, preview_of, listed_only: listed < total, layer_ids, warnings, off_bed, hull, moved })
 }
 
 /// Moves a simulated job may hold when the laser repeats its passes itself (`Section::repeat`): past it, one pass.

@@ -2,6 +2,7 @@
 //! protocol. `Cmd` is protocol-neutral so other controller families (xTool,
 //! Ruida, BJJCZ) can implement their own session loop behind the same API.
 
+use pilight_core::silhouette::Trace;
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
@@ -84,6 +85,8 @@ pub enum Cmd {
     JobV2(Box<pilight_core::plan::Job>, Box<Machine>, f64, String),
     /// xTool V2: trace this closed path (design mm) with the red dot; machine, material height
     FrameV2(Vec<(f64, f64)>, Box<Machine>, f64),
+    /// a galvo's outline frame: trace each of these shapes (design mm), over and over; machine, material height
+    FrameShapes(Vec<Trace>, Box<Machine>, f64),
     /// measure the material (or focus) at this beam position (machine mm), the way the laser's capabilities say
     Measure { x: f64, y: f64, bed_w: f64, bed_h: f64, how: MeasureHow },
     /// xTool V2: take a photo with a machine camera ("far" = workspace), material height (mm)
@@ -179,6 +182,11 @@ pub trait Session<R: Runtime = Wry> {
     }
     /// trace this closed path (design mm); machine, material height
     fn planned_frame(&mut self, _h: &Host<R>, _path: Vec<(f64, f64)>, _m: Box<Machine>, _thickness: f64) {}
+    /// trace these shapes one after another (design mm), without a line between them where the laser can; machine,
+    /// material height. Only galvo lasers are asked to (`canOutline` in src/lib/frame.ts)
+    fn planned_shapes(&mut self, h: &Host<R>, shapes: Vec<Trace>, m: Box<Machine>, thickness: f64) {
+        self.planned_frame(h, shapes.concat(), m, thickness)
+    }
     /// measure the material at this beam position (machine mm), the way the laser's capabilities say; the
     /// result is an `xtool-height` event
     fn measure(&mut self, _h: &Host<R>, _x: f64, _y: f64, _bed_w: f64, _bed_h: f64, _how: MeasureHow) {}
@@ -218,6 +226,7 @@ pub fn run<R: Runtime>(app: &AppHandle<R>, rx: &Receiver<Cmd>, s: &mut dyn Sessi
                 Ok(Cmd::Frame(l)) => { s.frame(&h, l); Next::Go }
                 Ok(Cmd::JobV2(job, m, thickness, task_id)) => s.planned_job(&h, job, m, thickness, task_id),
                 Ok(Cmd::FrameV2(path, m, thickness)) => { s.planned_frame(&h, path, m, thickness); Next::Go }
+                Ok(Cmd::FrameShapes(shapes, m, thickness)) => { s.planned_shapes(&h, shapes, m, thickness); Next::Go }
                 Ok(Cmd::Measure { x, y, bed_w, bed_h, how }) => { s.measure(&h, x, y, bed_w, bed_h, how); Next::Go }
                 Ok(Cmd::CameraSnap(camera, thickness)) => s.photo(&h, camera, thickness),
                 Ok(Cmd::LookAt { x, y, bed_w, bed_h }) => { s.look_at(&h, x, y, bed_w, bed_h); Next::Go }

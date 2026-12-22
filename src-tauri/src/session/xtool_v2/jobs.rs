@@ -200,13 +200,13 @@ impl XtoolV2 {
         self.heard();
     }
 
-    pub(super) fn send_frame(&mut self, h: &Host, path: &[(f64, f64)], machine: &Machine, thickness: f64) {
+    pub(super) fn send_frame(&mut self, h: &Host, shapes: &[pilight_core::silhouette::Trace], machine: &Machine, thickness: f64) {
         if self.busy() {
             h.console("error", "The laser is busy with a job; frame when it's idle.".into());
             return;
         }
         if self.gs && self.option("jobFormat") == "gcode" && self.option("jobStart") != "upload" {
-            self.send_p3_frame(h, path, machine);
+            self.send_p3_frame(h, &shapes.concat(), machine);
             return;
         }
         if self.gs && (machine.motion == pilight_core::machine::Motion::Gantry || self.option("jobFormat") == "gcode") {
@@ -218,7 +218,7 @@ impl XtoolV2 {
         if self.gs {
             // F2 Ultra: the diode traces the outline at once, over and over, until Stop
             self.gs_stop_sent = false;
-            let g = pilight_core::xtool_gs::gs_frame_gcode(path, machine);
+            let g = pilight_core::xtool_gs::gs_frame_gcode(shapes, machine);
             match self.client.gs_send_frame(&g) {
                 Ok(()) => {
                     self.framing = true;
@@ -244,10 +244,10 @@ impl XtoolV2 {
         let focus = pilight_core::xtool_v2::Focus { bed_v: self.bed_focus_v.unwrap_or(pilight_core::xtool_v2::DEFAULT_BED_FOCUS_V), thickness };
         let client = &mut self.client;
         let sent = client.red_dot_offset().and_then(|dot| {
-            if !pilight_core::xtool_v2::frame_reach(path, machine, dot) {
+            if !pilight_core::xtool_v2::frame_reach(&shapes.concat(), machine, dot) {
                 h.console("info", "Part of the frame is too near the right or front edge for the red dot to reach (it sits behind and left of the laser); that part is traced along the edge.".into());
             }
-            let zip = pilight_core::xtool_v2::build_frame_zip(path, machine, focus, dot)?;
+            let zip = pilight_core::xtool_v2::build_frame_zip(shapes, machine, focus, dot)?;
             client.send_frame(&zip)
         });
         match sent {

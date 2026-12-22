@@ -6,6 +6,7 @@
 //! laser's own emergency stop is the instant stop. Framing streams the outline loop after loop
 //! until Stop.
 
+use pilight_core::silhouette::Trace;
 use std::collections::VecDeque;
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
@@ -45,7 +46,7 @@ const SEND_FOR: Duration = Duration::from_millis(50);
 const FRAME_LOOPS: usize = 4;
 
 struct Run {
-    frame: Option<(Vec<(f64, f64)>, Box<pilight_core::machine::Machine>)>,
+    frame: Option<(Vec<Trace>, Box<pilight_core::machine::Machine>)>,
     /// packet bodies still to send, with the µs of moves in each (numbered as they go)
     queue: Feed,
     end: Vec<Vec<u8>>,
@@ -248,15 +249,19 @@ impl<R: Runtime> Session<R> for Bsl {
         Next::Go
     }
 
-    fn planned_frame(&mut self, h: &Host<R>, path: Vec<(f64, f64)>, machine: Box<pilight_core::machine::Machine>, _thickness: f64) {
+    fn planned_frame(&mut self, h: &Host<R>, path: Vec<(f64, f64)>, machine: Box<pilight_core::machine::Machine>, thickness: f64) {
+        self.planned_shapes(h, vec![path], machine, thickness)
+    }
+
+    fn planned_shapes(&mut self, h: &Host<R>, shapes: Vec<Trace>, machine: Box<pilight_core::machine::Machine>, _thickness: f64) {
         if self.run.is_some() {
             h.console("error", "The laser is busy; stop it first.".into());
             return;
         }
-        if path.len() < 2 {
+        if !shapes.iter().any(|s| s.len() >= 2) {
             return;
         }
-        let recs = bsl::encode_frame(&path, &machine, FRAME_LOOPS);
+        let recs = bsl::encode_frame(&shapes, &machine, FRAME_LOOPS);
         for p in bsl::before_job(self.screen) {
             let _ = self.link.status(&p);
         }
@@ -265,7 +270,7 @@ impl<R: Runtime> Session<R> for Bsl {
         queue_records(&recs.moves, Some(&recs.moves_us), &mut q);
         h.console("info", "Framing (laser off) — press Stop when you're done.".into());
         status_ev(h.app, "Run");
-        self.run = Some(Run { frame: Some((path, machine.clone())), queue: q, end: recs.end, started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us: 0, stopping: false, rotary: None, z: None, machine });
+        self.run = Some(Run { frame: Some((shapes, machine.clone())), queue: q, end: recs.end, started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us: 0, stopping: false, rotary: None, z: None, machine });
     }
 
     fn stop(&mut self, h: &Host<R>) {
@@ -352,8 +357,8 @@ impl<R: Runtime> Session<R> for Bsl {
                 }
                 if r.queue.is_empty() {
                     // framing: another few loops until Stop
-                    if let Some((path, m)) = r.frame.as_ref() {
-                        let recs = bsl::encode_frame(path, m, FRAME_LOOPS);
+                    if let Some((shapes, m)) = r.frame.as_ref() {
+                        let recs = bsl::encode_frame(shapes, m, FRAME_LOOPS);
                         queue_records(&recs.moves, Some(&recs.moves_us), &mut r.queue);
                         continue;
                     }

@@ -21,6 +21,7 @@ import { getPrefs, usePrefs } from "../lib/prefs";
 import { VariableTextBox } from "./VariableText";
 import { openMachineSettings, openNewMachine } from "./MachineDialog";
 import { MenuIcon } from "./MenuIcon";
+import { canOutline, frameModeOn, nextFrameMode } from "../lib/frame";
 import { showConsoleMenu } from "./contextMenu";
 import { clearJobs, jobList, jobsCsv, onJobs, type JobRecord, type JobResult } from "../lib/jobLog";
 import { ask, save } from "@tauri-apps/plugin-dialog";
@@ -472,11 +473,18 @@ function MaterialHeightBox() {
   );
 }
 
+/** A letter's outer edge, next to the ▭ and ⬠ of the other frames. */
+const OutlineIcon = () => (
+  <svg className="outline-icon" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M8 3h4l5.5 14h-4l-1.2-3.2H7.7L6.5 17h-4z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+
 export function JobPane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
   const progress = useStore((s) => s.progress);
-  const frameMode = useStore((s) => s.frameMode);
+  const frameMode = useStore((s) => frameModeOn(s.frameMode, s.machine));
   const framing = useStore((s) => s.framing);
   const hasVar = useStore((s) => hasVariableText(s.doc));
   const paused = useStore((s) => s.paused);
@@ -518,17 +526,17 @@ export function JobPane() {
             {/* outline / box choice on the left of Frame (the user, 2026-12-04) */}
             <button
               className="btn frame-mode"
-              title={frameMode === "outline" ? t("Framing the outline (rubber band) — click for the box") : t("Framing the box — click to frame the outline round what burns (rubber band)")}
-              onClick={() => setState({ frameMode: frameMode === "outline" ? "box" : "outline" })}
+              title={frameMode === "outline" ? t("Framing the outline (the outer edge of each shape) — click for the box") : frameMode === "box" ? t("Framing the box — click for the rubber band (one line stretched round everything)") : canOutline(machine) ? t("Framing the rubber band (one line stretched round everything) — click for the outline (the outer edge of each shape)") : t("Framing the rubber band (one line stretched round everything) — click for the box")}
+              onClick={() => setState({ frameMode: nextFrameMode(frameMode, machine) })}
             >
-              {frameMode === "outline" ? "⬠" : "▭"}
+              {frameMode === "outline" ? <OutlineIcon /> : frameMode === "band" ? "⬠" : "▭"}
             </button>
             {/* a looping frame: the same button stops it (Stop works too) */}
             <button
               className={`btn${framing ? " on" : ""}`}
               disabled={!connected || noFrame || (running && !framing)}
               onClick={framing ? stopLaser : () => frameJob()}
-              title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outline round everything that burns") : t("Trace the job's bounding box")}
+              title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : frameMode === "band" ? t("Trace a rubber band stretched round everything that burns") : t("Trace the job's bounding box")}
             >
               {framing ? t("Framing…") : t("Frame")}
             </button>

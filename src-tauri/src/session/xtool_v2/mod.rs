@@ -254,7 +254,11 @@ impl Session for XtoolV2 {
     }
 
     fn planned_frame(&mut self, h: &Host, path: Vec<(f64, f64)>, m: Box<Machine>, thickness: f64) {
-        self.send_frame(h, &path, &m, thickness)
+        self.send_frame(h, &[path], &m, thickness)
+    }
+
+    fn planned_shapes(&mut self, h: &Host, shapes: Vec<pilight_core::silhouette::Trace>, m: Box<Machine>, thickness: f64) {
+        self.send_frame(h, &shapes, &m, thickness)
     }
 
     fn job(&mut self, h: &Host, _lines: Vec<String>) {

@@ -15,13 +15,13 @@ import { pickSerialPort } from "../serialPorts";
 import { ask, message, save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { unionBox } from "../geom";
-import { getState, packedPreview, holdTab, inTab, newSessionId, setState, tabLocal, toast, log, type ConnKind } from "../store";
+import { getState, packedPreview, holdTab, inTab, newSessionId, setState, tabLocal, toast, log, type AppState, type ConnKind } from "../store";
 import { jobLost, jobStarted, jobStopping } from "../jobLog";
 import { sound } from "../eventSounds";
 import { onStart } from "../series";
-import type { Machine } from "../types";
+import type { Machine, Output } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
-import { frameEnd, frameMoves, galvoRotaryLoop } from "../frame";
+import { frameEnd, frameModeOn, frameMoves, galvoRotaryLoop, galvoRotaryShapes, shapeMoves } from "../frame";
 import { isGrbl } from "../macros";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
@@ -345,7 +345,7 @@ export function connectionClosed() {
   // a laser that has the whole job carries on by itself; one PiLight was sending lines to stopped
   const own = linkCaps(s).upload;
   setState({
-    connected: false, ...realLink(s), status: null, framing: false, paused: false, measuring: false, heightPicking: false, laserModel: "", upload: null,
+    connected: false, ...realLink(s), status: null, framing: false, simFrame: null, paused: false, measuring: false, heightPicking: false, laserModel: "", upload: null,
     ...(running ? { progress: { ...s.progress!, running: false } } : {}),
   });
   jobLost(own ? "unknown" : "stopped");
@@ -429,7 +429,7 @@ async function startJobNow() {
   // a frame still running (galvos loop theirs until stopped) is stopped first, and the job waits for the laser to
   // stop (the user, 2026-12-11). Not through stopLaser: that also ends a series and logs a stopped job.
   if (s.framing) {
-    setState({ framing: false });
+    setState({ framing: false, simFrame: null });
     await api.stopJob(s.session).catch(() => {});
     for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
     if (getState().status?.state === "Run") return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
@@ -519,6 +519,16 @@ async function frameOutput() {
   }
 }
 
+/** The job's shapes for an outline frame, on the design where the job goes; null: frame the rubber band instead (said). */
+async function silhouetteShapes(out: Output, s: AppState): Promise<[number, number][][] | null> {
+  const m = s.machine!;
+  const doc = runDoc({ ...s.doc, layers: s.doc.layers.map((l) => (l.mode === "tool" ? { ...l, mode: "line" as const, passes: 1, guide: true } : l)) }, s);
+  const shapes = await api.silhouette(withinRanges(doc, m), placedMachine(m), out.moved ?? [0, 0]).catch((e) => { log({ dir: "error", text: String(e) }); return []; });
+  if (shapes.length) return shapes;
+  toast(t("There are too many shapes to outline one by one, so this frames the rubber band round them."), "info");
+  return null;
+}
+
 /** Frame traces with the head's red dot (a gantry laser without a rotary on). */
 const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
 
@@ -553,12 +563,26 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     return toast(t("Nothing to frame — add a shape on a layer with its output on."), "error");
   }
   const m = s.machine;
+  const mode = frameModeOn(s.frameMode, m);
+  const shapes = mode === "outline" ? await silhouetteShapes(out, s) : null;
+  if (stops !== before) return;
+  if (busy()) return toast(BUSY, "info");
+  const rubberBand = mode !== "box"; // and for shapes that can't be traced one by one
+  if (simulating(s)) {
+    // the Virtual Laser's window draws the frame: with the laser off there'd be nothing to see (the user, 2026-12-22)
+    const round = rubberBand && out.hull?.length >= 3 ? out.hull.map(([x, y]) => [x, y] as [number, number]) : [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]] as [number, number][];
+    // a galvo card's goes on until Stop, as on the laser; one that takes G-code traces it once
+    const loops = m.motion === "galvo" && !capsFor(m).gcodeJobs;
+    openSimWindow().catch(() => {});
+    setState({ simFrame: { shapes: shapes ?? [[...round, round[0]]], loops }, ...(loops ? { framing: true } : {}) });
+    if (loops) return;
+  }
   if (linkCaps(s).plannedJob) {
     // xTool V2 (X1…): the machine traces the outline with its red dot, started on its button;
     // galvo cards on USB (BSL): the session traces it laser-off until Stop
     // a galvo's rotary frame starts on the line its strips burn on (galvoRotaryLoop, frame.ts)
     const loop = galvoRotaryLoop(
-      s.frameMode === "outline" && out.hull && out.hull.length >= 3
+      rubberBand && out.hull && out.hull.length >= 3
         ? out.hull.map(([x, y]) => [x, y] as [number, number])
         : [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]],
       m,
@@ -566,8 +590,10 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     // galvo lasers (USB cards, xTool galvos) keep tracing until stopped: the Frame button then reads "Framing…"
     // (and the P3 keeps the frame ready for its button until then)
     const loops = s.connKind === "usb-galvo" || m.motion === "galvo" || capsFor(m).frameWaits;
-    return api
-      .frameXtoolV2(s.session, [...loop, loop[0]], placedMachine(m), s.materialHeight)
+    const sent = shapes
+      ? api.frameShapes(s.session, galvoRotaryShapes(shapes, m), placedMachine(m), s.materialHeight)
+      : api.frameXtoolV2(s.session, [...loop, loop[0]], placedMachine(m), s.materialHeight);
+    return sent
       .then(() => { if (loops) setState({ framing: true }); })
       .catch((e) => toast(String(e), "error"));
   }
@@ -585,7 +611,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   if (r?.enabled && m.motion === "gantry") {
     // same surface → rotation mapping as the job (top edge stays put)
     const corners =
-      s.frameMode === "outline" && hull && hull.length >= 3
+      rubberBand && hull && hull.length >= 3
         ? [...hull, hull[0]]
         : [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY], [b.minX, b.minY]];
     const surf = Math.PI * (r.kind === "roller" ? r.rollerDiameter : r.objectDiameter);
@@ -607,7 +633,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     // with the red dot: the head goes where the dot then lands on the outline (Device Settings ▸ Red dot or crosshair)
     const [ox, oy] = dotFrames(m) ? [m.redDot!.x, m.redDot!.y] : [0, 0];
     const loop = (
-      s.frameMode === "outline" && hull && hull.length >= 3
+      rubberBand && hull && hull.length >= 3
         ? hull
         : [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]
     ).map(([x, y]) => tm(x - ox, y - oy));
@@ -634,6 +660,10 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   const back = end ? [`G0 X${end[0].toFixed(3)}${r?.enabled && r.axis === "a" ? "" : ` Y${end[1].toFixed(3)}`}`] : [];
   const sim = simulating(s); // plain GRBL, whatever the laser is
   const laserOn = opts?.laserOff !== true && !!m.frameLowPower && isGrbl(m) && !dotFrames(m);
+  if (shapes && !(capsFor(m).headOrigin && !sim)) {
+    const traced = shapes.map((sh) => sh.map(([x, y]) => tm(x, y) as [number, number]));
+    return api.frameJob(s.session, ["G90", ...shapeMoves(traced, f, sim ? { ...m, sMax: 1000 } : m, laserOn), ...back].join("\n"));
+  }
   const lines =
     capsFor(m).headOrigin && !sim
       ? [...(m.homeFirst ? ["M28"] : []), "G92 X0 Y0", "G90", "M5", ...moves, `G0 X0 Y0 F${f}`]
@@ -675,7 +705,7 @@ export async function focusLaser() {
 export async function stopLaser() {
   cancelStart();
   jobStopping();
-  setState({ framing: false, paused: false, series: { kind: "idle" } });
+  setState({ framing: false, simFrame: null, paused: false, series: { kind: "idle" } });
   const s = getState();
   await api.stopJob(s.session).catch((e) => {
     if (getState().connected) toast(t("Stop didn't reach the laser: stop it at the laser. ({e})", { e: String(e) }), "error");

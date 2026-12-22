@@ -183,14 +183,14 @@ fn motion_gcode(job: &Job, m: &Machine, focus_z: Option<f64>, out: &mut dyn FnMu
     out(&g)
 }
 
-/// A frame trace round `path` (design mm, closed), as Studio's `tmpFrame.gcode`: the diode at
-/// low power, very fast.
-pub fn gs_frame_gcode(path: &[(f64, f64)], m: &Machine) -> String {
+/// A frame trace round each of `shapes` (design mm), as Studio's `tmpFrame.gcode`: the diode at
+/// low power, very fast. It's off on the way from one shape to the next (G0, as between the cuts of a job).
+pub fn gs_frame_gcode(shapes: &[crate::silhouette::Trace], m: &Machine) -> String {
     let mark = mark(m);
     let frame_s = if uv(m) { FRAME_S_UV } else { FRAME_S };
     let mut g = format!("\n# {mark} HEAD\nG0 F180000\nM4 S0\nG1 F180000\nM114 S1\n\n\n# {mark} VECTOR HEAD\n# motion_start\n\nG21\nG90\n\n");
     g.push_str(&format!("# blockConfig={{\"powerFactor\":{},\"isVector\":true,\"crossDot\":false}}\n", num(frame_s as f64 / 1000.0)));
-    for (i, &(px, py)) in path.iter().enumerate() {
+    for (i, &(px, py)) in shapes.iter().flat_map(|s| s.iter().enumerate()) {
         // a P-series frame has the laser's offset and scale in it, like its jobs
         let (x, y) = m.corrected(px, py);
         if i == 0 {
@@ -373,7 +373,7 @@ pub fn write_xf(job: &Job, m: &Machine, focus_z: Option<f64>, out: &mut dyn crat
         }
         z_moves(job, focus_z)?;
     }
-    let border = gs_frame_gcode(&outline, m);
+    let border = gs_frame_gcode(&[outline], m);
     let full = |e: std::io::Error| match e.kind() {
         std::io::ErrorKind::StorageFull => "There isn't enough free disk space to build this job.".to_string(),
         _ => format!("The job file could not be written: {e}"),
@@ -506,7 +506,7 @@ mod tests {
         let c = gs_motion_gcode(&centered, &m);
         assert!(c.contains("M523P40\n# blockConfig={\"powerFactor\":0.3,\"isVector\":true,\"crossDot\":false}\nG0X100Y100\nG1X120Y100S300F6000\nG1X120Y120S300F6000\n"), "{c}");
         assert_eq!(c.matches("G0X100Y100").count(), 1, "{c}");
-        let f = gs_frame_gcode(&[(99.379, 79.577), (106.586, 79.577)], &m);
+        let f = gs_frame_gcode(&[vec![(99.379, 79.577), (106.586, 79.577)]], &m);
         assert!(f.contains("# GS009-4 HEAD") && f.contains("G21\nG90") && f.contains("S117F1440000") && f.contains("\"powerFactor\":0.117"), "{f}");
     }
 

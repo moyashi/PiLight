@@ -9,6 +9,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { api, events } from "./api";
 import { getState, setState, subscribeStore, tabState, type AppState, type TabState } from "./store";
 import { simulating } from "./connKinds";
+import type { SimFrame } from "./simFrame";
 import type { Layer, Machine, Output } from "./types";
 
 /** One tab's virtual laser, as the virtual laser window needs it. */
@@ -23,6 +24,8 @@ interface SimLaser {
   layers: Layer[];
   /** how many times faster than real time it runs */
   speed: number;
+  /** the frame it's tracing */
+  frame: SimFrame | null;
 }
 
 interface SimSync {
@@ -79,7 +82,7 @@ function simTabs(): { shown: string | null; lasers: SimLaser[] } {
     shown,
     lasers: [...kept].map((tab) => {
       const s = tabNow(tab)!;
-      return { tab, machine: s.machine!, connected: s.connected, session: s.session, output: s.output, layers: s.doc.layers, speed: s.simSpeed };
+      return { tab, machine: s.machine!, connected: s.connected, session: s.session, output: s.output, layers: s.doc.layers, speed: s.simSpeed, frame: s.connected ? s.simFrame : null };
     }),
   };
 }

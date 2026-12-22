@@ -10,6 +10,7 @@
 //! - a **list**: 3072 bytes = 256 list commands of the same 12-byte shape (`0x80xx` ops), padded with
 //!   0x8002. The card runs lists from its queue; one is sent only while status bit 0x20 is set.
 
+use crate::silhouette::Trace;
 use crate::machine::Machine;
 use crate::plan::Job;
 
@@ -482,6 +483,9 @@ fn jumps(from: (u16, u16), to: (u16, u16), mm_s: f64, k: f64) -> Vec<((u16, u16)
         .collect()
 }
 
+/// Points a refill of a frame holds, however many turns that is.
+const MAX_FRAME_POINTS: usize = 4096;
+
 /// The frame (red light, or the laser at low power on the Omni 1): the header, then the closed path traced with jumps, `loops` times.
 pub fn frame_header(m: &Machine) -> Lists {
     let s = speed_word(m.galvo.frame_speed, units_per_mm(m));
@@ -495,26 +499,38 @@ pub fn frame_header(m: &Machine) -> Lists {
     l
 }
 
-/// `loops` turns of the frame path from `from` (where the beam is), as jump list commands; returns
+/// `loops` turns of the frame's shapes from `from` (where the beam is), as jump list commands; returns
 /// them and where the beam ends.
-pub fn frame_loops(l: &mut Lists, path: &[(f64, f64)], m: &Machine, from: (u16, u16), loops: usize) -> (u16, u16) {
+pub fn frame_loops(l: &mut Lists, shapes: &[Trace], m: &Machine, from: (u16, u16), loops: usize) -> (u16, u16) {
     let f = crate::bsl::Field::with_units_per_mm(m, units_per_mm(m));
     let k = units_per_mm(m);
     let mm_s = m.galvo.frame_speed.max(1.0);
     let mut at = from;
     // the frame is the red pointer (on the Omni 1 the beam itself, with the red-dot settings left at 0 / 1)
-    let pts: Vec<(u16, u16)> = path
-        .iter()
-        .map(|&p| to_units(&f, m, crate::bsl::red_dot(m, p)))
-        .collect();
-    for _ in 0..loops.max(1) {
-        for &p in &pts {
-            if p == at {
-                continue;
-            }
-            for (q, us) in jumps(at, p, mm_s, k) {
-                l.push(cmd(0x8001, [q.0, q.1, 0, dist(at, q), 0]), us);
-                at = q;
+    let shapes: Vec<Vec<(u16, u16)>> = shapes.iter().map(|s| s.iter().map(|&p| to_units(&f, m, crate::bsl::red_dot(m, p))).collect()).collect();
+    // the pointer stays lit from one shape to the next: at the jump speed, if that's faster, so that line shows less
+    let between = m.galvo.jump_speed.max(mm_s);
+    let hurry = shapes.len() > 1 && between > mm_s;
+    let speed = |l: &mut Lists, v: f64| l.push(cmd(0x8006, [speed_word(v, k), 0, 0, 0, 0]), 0.0);
+    // many points: fewer turns at a time
+    let points: usize = shapes.iter().map(|s| s.len()).sum();
+    for _ in 0..loops.min(MAX_FRAME_POINTS / points.max(1)).max(1) {
+        for s in &shapes {
+            for (i, &p) in s.iter().enumerate() {
+                if p == at {
+                    continue;
+                }
+                let travel = hurry && i == 0;
+                if travel {
+                    speed(l, between);
+                }
+                for (q, us) in jumps(at, p, if travel { between } else { mm_s }, k) {
+                    l.push(cmd(0x8001, [q.0, q.1, 0, dist(at, q), 0]), us);
+                    at = q;
+                }
+                if travel {
+                    speed(l, mm_s);
+                }
             }
         }
     }
@@ -864,7 +880,7 @@ mod tests {
     fn frame_as_recorded() {
         let m = omni();
         let mut l = frame_header(&m);
-        let at = frame_loops(&mut l, &[(65.0, 65.0), (65.0, 85.0), (85.0, 85.0), (85.0, 65.0), (65.0, 65.0)], &m, (CENTRE, CENTRE), 2);
+        let at = frame_loops(&mut l, &[vec![(65.0, 65.0), (65.0, 85.0), (85.0, 85.0), (85.0, 65.0), (65.0, 65.0)]], &m, (CENTRE, CENTRE), 2);
         let got: Vec<String> = l.cmds.iter().map(|c| hex(c)).collect();
         assert_eq!(got[0], "518000000000000000000000");
         assert_eq!(got[1], "06808b060000000000000000");
@@ -877,7 +893,7 @@ mod tests {
         // frames go out as full lists only, never padded
         let mut l = frame_header(&m);
         while l.cmds.len() < 600 {
-            frame_loops(&mut l, &[(65.0, 65.0), (65.0, 85.0), (85.0, 85.0)], &m, (CENTRE, CENTRE), 10);
+            frame_loops(&mut l, &[vec![(65.0, 65.0), (65.0, 85.0), (85.0, 85.0)]], &m, (CENTRE, CENTRE), 10);
         }
         let n = l.cmds.len();
         let full = l.take_full();
@@ -980,7 +996,7 @@ mod tests {
         let sq = [(65.0, 65.0), (65.0, 85.0), (85.0, 85.0), (85.0, 65.0), (65.0, 65.0)];
         let trace = |m: &Machine| {
             let mut l = frame_header(m);
-            frame_loops(&mut l, &sq, m, (CENTRE, CENTRE), 1);
+            frame_loops(&mut l, &[sq.to_vec()], m, (CENTRE, CENTRE), 1);
             l.cmds
         };
         let plain = trace(&m);

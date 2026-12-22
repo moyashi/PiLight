@@ -121,7 +121,7 @@ fn p_series_jobs_and_frames_have_the_lasers_offset_and_scale() {
     let near = |a: (f64, f64, f64, f64)| [(a.0, want.0), (a.1, want.1), (a.2, want.2), (a.3, want.3)].iter().all(|(a, b)| (a - b).abs() < 0.01);
     let a = extent(&xtool_p3::p3_gcode(&job(&doc(cut, rect(200.0, 100.0, 10.0, 10.0)), &m), &m, 0.0));
     assert!(near(a), "{a:?} {want:?}");
-    let a = extent(&xtool_gs::gs_frame_gcode(&[(200.0, 100.0), (210.0, 100.0), (210.0, 110.0), (200.0, 110.0), (200.0, 100.0)], &m));
+    let a = extent(&xtool_gs::gs_frame_gcode(&[vec![(200.0, 100.0), (210.0, 100.0), (210.0, 110.0), (200.0, 110.0), (200.0, 100.0)]], &m));
     assert!(near(a), "{a:?} {want:?}");
     // a fill's rows too: exactly the plain job's, moved and stretched
     let d = doc(fill(false), rect(200.0, 100.0, 10.0, 10.0));

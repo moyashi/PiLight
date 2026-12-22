@@ -2,6 +2,33 @@ import { itemBox, unionBox } from "./geom";
 import type { Doc, FinishAt, Machine, Pt } from "./types";
 import { workArea } from "./workArea";
 
+/** What Frame traces: the box round the job, a rubber band stretched round it all, or the outline: the outer edge of
+ *  each shape by itself (LightBurn's contour framing; the user named it, 2026-12-22). In Rust that one is `silhouette`. */
+export type FrameMode = "box" | "band" | "outline";
+
+/** A galvo jumps from shape to shape at once; a head on rails would take minutes over a page of text (the user,
+ *  2026-12-22). */
+export const canOutline = (m: Pick<Machine, "motion"> | null | undefined) => m?.motion === "galvo";
+
+/** The frame this laser does: one that can't outline uses the rubber band instead. */
+export const frameModeOn = (mode: FrameMode, m: Pick<Machine, "motion"> | null | undefined): FrameMode => (mode === "outline" && !canOutline(m) ? "band" : mode);
+
+/** The mode after this one, as the button left of Frame goes through them. */
+export function nextFrameMode(mode: FrameMode, m: Pick<Machine, "motion"> | null | undefined): FrameMode {
+  const all: FrameMode[] = canOutline(m) ? ["box", "band", "outline"] : ["box", "band"];
+  return all[(all.indexOf(frameModeOn(mode, m)) + 1) % all.length];
+}
+
+/** An outline frame as G-code (galvos that take it, and the Virtual Laser): each shape reached with G0 and the beam
+ *  off, whatever the frame's power. `shapes` are machine coordinates, `feed` mm/min. */
+export function shapeMoves(shapes: [number, number][][], feed: number, m: Machine, laserOn: boolean): string[] {
+  const at = ([x, y]: [number, number]) => `X${x.toFixed(3)} Y${y.toFixed(3)}`;
+  return shapes.flatMap((s) => {
+    const moves = frameMoves(s.map((p) => `G1 ${at(p)} F${feed}`), m, laserOn);
+    return laserOn ? moves : ["M5", `G0 ${at(s[0])}`, ...moves.slice(2)];
+  });
+}
+
 /** GRBL lasers can frame with a faint beam (Device Settings ▸ "Frame with the laser on low"): the user asked for 1–2 %;
  *  more than this would burn, so the field stops here. */
 export const FRAME_POWER_MAX = 5;
@@ -27,22 +54,31 @@ export function frameMoves(moves: string[], m: Machine, laserOn: boolean): strin
  *  middle line, beginning with the design's top edge. The strips are cut from the job turned half round about the
  *  field's middle (Rust `galvo_rotary::turned_round`, so the burn rolls toward the front), so the frame is turned the
  *  same way and moved to start on that line, running back from it as the burn does; what runs past the field's edge
- *  (the rest of the way round) is held at the edge. Other lasers' loops come back as they are. */
-export function galvoRotaryLoop(loop: [number, number][], m: Machine): [number, number][] {
+ *  (the rest of the way round) is held at the edge. Other lasers' loops come back as they are. `all`: every shape of the
+ *  frame, when `loop` is only one of them. */
+export function galvoRotaryLoop(loop: [number, number][], m: Machine, all = loop): [number, number][] {
   const r = m.rotary;
   if (!r?.enabled || m.motion !== "galvo" || !loop.length) return loop;
-  const round = loop.map(([x, y]) => [m.bedW - x, m.bedH - y] as [number, number]);
+  const turned = (l: [number, number][]) => l.map(([x, y]) => [m.bedW - x, m.bedH - y] as [number, number]);
   const across = !!r.frontToBack; // the way round runs along the field's X
   const i = across ? 0 : 1;
   // the design's start, after the half turn: the loop's far edge
-  const start = Math.max(...round.map((p) => p[i]));
+  const start = turned(all).reduce((v, p) => Math.max(v, p[i]), -Infinity);
   const line = (across ? m.bedW : m.bedH) / 2;
   const edge = across ? m.bedW : m.bedH;
-  return round.map((p) => {
+  return turned(loop).map((p) => {
     const q: [number, number] = [p[0], p[1]];
     q[i] = Math.min(edge, Math.max(0, p[i] - start + line));
     return q;
   });
+}
+
+/** The same for the shapes of an outline frame, without those wholly past the field's edge (further round the object). */
+export function galvoRotaryShapes(shapes: [number, number][][], m: Machine): [number, number][][] {
+  if (!m.rotary?.enabled || m.motion !== "galvo") return shapes;
+  const all = shapes.flat();
+  const i = m.rotary.frontToBack ? 0 : 1;
+  return shapes.map((s) => galvoRotaryLoop(s, m, all)).filter((s) => s.some((p) => p[i] > 0));
 }
 
 /** A laser's finish position (Device Settings ▸ "Return to finish position"). Unset: its zero, as PiLight's jobs have

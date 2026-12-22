@@ -4,6 +4,7 @@
 const calls: [string, any][] = [];
 let genDelay = 0;
 let sendDelay = 0;
+let shapes: [number, number][][] = []; // what the outline frame traces
 let connectError = ""; // why connecting fails, if it does
 let answer = true; // what the "are you sure" dialogs say
 const bbox = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
@@ -14,6 +15,7 @@ const invoke = async (cmd: string, a: any) => {
     await sleep(genDelay);
     return { gcode: "G90", hull: null, layerIds: [], warnings: [], stats: { moves: 5, timeS: 1, cutMm: 1, travelMm: 1, bbox } };
   }
+  if (cmd === "silhouette") return shapes;
   if (cmd === "connect" && connectError) throw connectError;
   if (cmd === "simulated_gcode") return "SIM";
   if (/barcode/.test(cmd)) return [{ closed: true, pts: [{ x: 0, y: 0 }, { x: 2, y: 2 }] }];
@@ -64,7 +66,7 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
     answer = true;
     setState({
       machine: m, connected: true, connKind: "tcp", session: ++session, progress: null, status: null, framing: false, paused: false, upload: null,
-      toast: null, series: { kind: "idle" }, seriesCfg: { count: 1, waitForUser: true, delayS: 5 }, doc: { ...getState().doc }, ...x,
+      toast: null, simFrame: null, series: { kind: "idle" }, seriesCfg: { count: 1, waitForUser: true, delayS: 5 }, doc: { ...getState().doc }, ...x,
     });
     calls.length = 0;
   };
@@ -338,6 +340,57 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   check(framed.at(-1).guide === true && framed.at(-1).mode === "line" && !framed[0].guide, "Frame marks tool layers as guides");
   check(!getState().doc.layers.some((l) => l.guide), "the design itself isn't marked");
   setState({ doc: plain });
+
+  // the outline frame: galvo lasers only, each shape by itself
+  {
+    const F = await import("../src/lib/frame");
+    const gantry = { motion: "gantry" } as never, galvo = { motion: "galvo" } as never;
+    const round = (g: never) => { const seen = ["box" as import("../src/lib/frame").FrameMode]; for (let i = 0; i < 3; i++) seen.push(F.nextFrameMode(seen[i], g)); return seen.join(); };
+    check(round(gantry) === "box,band,box,band" && round(galvo) === "box,band,outline,box", "the button goes through the frames the laser has");
+    check(F.frameModeOn("outline", gantry) === "band" && F.nextFrameMode("outline", gantry) === "box", "a gantry laser frames the rubber band instead");
+    const g = { ...m, controller: "bjjcz", family: "", motion: "galvo", origin: "center", bedW: 100, bedH: 100, startFrom: { mode: "absolute" } };
+    const two: [number, number][][] = [[[10, 10], [20, 10], [10, 10]], [[60, 60], [70, 80]]];
+    const frame = async (connKind: string, machine: object, found: [number, number][][]) => {
+      reset({ machine, frameMode: "outline" });
+      setState({ connKind: connKind as never });
+      shapes = found;
+      calls.length = 0;
+      await L.frameJob();
+    };
+    await frame("usb-galvo", g, two);
+    check(JSON.stringify(sent("frame_shapes")[0]?.[1].shapes) === JSON.stringify(two) && !sent("frame_xtool_v2").length && getState().framing, "a galvo card gets the shapes, and keeps framing");
+    await frame("usb-galvo", g, []);
+    check(!sent("frame_shapes").length && sent("frame_xtool_v2").length === 1 && getState().toast, "too many shapes: the rubber band, and it's said");
+    await frame("tcp", { ...m, controller: "grbl" }, two);
+    check(!sent("silhouette").length && sent("frame_job").length === 1, "a gantry laser isn't asked for them");
+    const gcode = async (more: object) => { await frame("virtual", { ...g, controller: "grbl", ...more }, two); return sent("frame_job")[0][1].gcode.split("\n") as string[]; };
+    const off = await gcode({});
+    check(off.filter((l) => l.startsWith("G0 X")).length >= 2 && !off.some((l) => /^M[34]/.test(l)), "as G-code each shape is reached with G0, laser off");
+    check(off.includes("G0 X-40.000 Y40.000") && off.includes("G0 X10.000 Y-10.000") && off.includes("G1 X20.000 Y-30.000 F3000"), "in the laser's own coordinates");
+    const low = await gcode({ frameLowPower: true });
+    let lit = false, dark = true;
+    for (const l of low) { if (/^M[34]/.test(l)) lit = true; else if (l === "M5") lit = false; else if (l.startsWith("G0") && lit) dark = false; }
+    check(low.some((l) => /^M[34]/.test(l)) && dark && !lit, "and with a faint beam it's off between the shapes");
+    // simulated, the Virtual Laser's window draws the frame (laser off, it would show nothing)
+    check(getState().simFrame?.loops === false && getState().simFrame!.shapes.length === 2 && !getState().framing, "a simulated G-code galvo traces it once");
+    prog({ running: false });
+    await frame("virtual", g, two);
+    check(!sent("frame_job").length && getState().framing && getState().simFrame?.loops && JSON.stringify(getState().simFrame!.shapes) === JSON.stringify(two), "a simulated galvo card frames in the window until Stop");
+    await L.stopLaser();
+    check(!getState().framing && !getState().simFrame, "and Stop ends it");
+    await frame("virtual", { ...m, controller: "grbl" }, two);
+    check(sent("frame_job").length === 1 && JSON.stringify(getState().simFrame) === JSON.stringify({ shapes: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], loops: false }), "a simulated gantry's frame is drawn as its head goes round");
+    await frame("usb-galvo", g, two);
+    check(!getState().simFrame, "a real laser's frame isn't");
+    const { dotAt } = await import("../src/lib/simFrame");
+    const seen = Array.from({ length: 60 }, (_, i) => dotAt([[[0, 0], [10, 0]], [[50, 50], [50, 60]]], i / 40)!);
+    check(seen.every(([x, y]) => (y === 0 && x <= 10) || (x === 50 && y >= 50)) && seen.some((p) => p[0] === 50) && seen.some((p) => p[1] === 0), "its dot follows the shapes and jumps between them");
+    // on a rotary the shapes keep their places, and those further round than the field shows are left out
+    const r = { ...g, rotary: { enabled: true } } as never;
+    const turned = F.galvoRotaryShapes([[[10, 5], [20, 5], [20, 15]], [[10, 30], [20, 40]], [[10, 80], [20, 90]]], r);
+    check(JSON.stringify(turned) === JSON.stringify([[[90, 50], [80, 50], [80, 40]], [[90, 25], [80, 15]]]), `rotary shapes start on the burn's line (${JSON.stringify(turned)})`);
+    reset({ frameMode: "box" });
+  }
 
   // the green square: the point of the design that lands on the head
   const { jobOrigin } = await import("../src/lib/frame");

@@ -212,14 +212,15 @@ export default function App() {
         if (now.startsWith("Alarm") && !was.startsWith("Alarm")) sound("error");
         setState({
         status,
-        ...(status?.state === "Idle" ? { framing: false } : {}),
+        // (not one only the Virtual Laser window draws: its laser stands still)
+        ...(status?.state === "Idle" && !getState().simFrame?.loops ? { framing: false } : {}),
         // Pause / Resume follows the laser, whoever paused it (its own button, a key, PiLight)
         ...(status?.state === "Hold" ? { paused: true } : status?.state === "Run" ? { paused: false } : {}),
         });
       })),
       events.progress((progress, sid) =>
         route(sid, () => {
-          setState(progress.running ? { progress } : { progress, paused: false });
+          setState(progress.running ? { progress } : { progress, paused: false, simFrame: null });
           jobProgress(progress);
         }),
       ),

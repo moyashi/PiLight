@@ -558,6 +558,8 @@ export interface Output {
   offBed?: string | null;
   /** convex hull of what burns (design mm), for rubber-band framing */
   hull: number[][];
+  /** how far Start From moved the job from where it's drawn, mm */
+  moved?: [number, number];
 }
 
 export interface DriverInfo {

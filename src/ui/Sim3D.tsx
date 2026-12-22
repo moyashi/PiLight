@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { PopSelect } from "./fields";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { dotAt, type SimFrame } from "../lib/simFrame";
 import { requestPreview, setSpeed, type SimSource } from "../lib/simLink";
 import { angleFor, aroundFraction, circumference, rotaryOn, surfaceFrom } from "../lib/rotarySim";
 import { themeColor, useThemeSeq } from "../lib/themes";
@@ -588,6 +592,81 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   };
   let shown: { y: number; headX: number; headY: number } | null = null;
 
+  // on the cylinder, in its own frame (before it turns): around = the texture's u, along = X
+  const onCylinder = (x: number, sAt: number, above = 0.4) => {
+    const r = m.rotary.objectDiameter / 2 + above;
+    const th = aroundFraction(m, sAt) * Math.PI * 2;
+    return [x - AL / 2, -r * Math.sin(th), r * Math.cos(th)];
+  };
+
+  // ---- a frame: its lines in red while it runs, and the red dot on them
+  const RED = 0xff2a2a;
+  const frameMat = new LineMaterial({ color: RED, linewidth: 2.5, transparent: true });
+  const dot = new THREE.Group();
+  const dotTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, "rgba(255,235,230,1)");
+    grd.addColorStop(0.25, "rgba(255,40,40,1)");
+    grd.addColorStop(0.45, "rgba(255,30,30,0.45)");
+    grd.addColorStop(1, "rgba(255,30,30,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  // seen through a gantry's head, which is right over it; not through a cylinder
+  const dotSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, depthWrite: false, depthTest: rot, transparent: true }));
+  dotSprite.scale.setScalar(Math.max(5, big * 0.05));
+  dotSprite.renderOrder = 10;
+  dot.add(dotSprite);
+  dot.visible = false;
+  scene.add(dot);
+  const FADE = 1200; // ms its lines stay after it ends: a small one is round before it's seen
+  let frame: SimFrame | null = null;
+  let frameLines: LineSegments2 | null = null;
+  let frameFrom = 0, frameTo = 0;
+  const dropFrame = () => {
+    if (!frameLines) return;
+    frameLines.removeFromParent();
+    frameLines.geometry.dispose();
+    frameLines = null;
+  };
+  const followFrame = () => {
+    if (src.frame === frame) return;
+    frame = src.frame;
+    frameTo = performance.now();
+    if (!frame) return;
+    frameFrom = frameTo;
+    dropFrame();
+    const shapes = frame.shapes.map((s) => s.map(([x, y]) => unturn(x, y)));
+    const pos: number[] = [];
+    for (const s of shapes) {
+      for (let i = 1; i < s.length; i++) {
+        const [a, b] = [s[i - 1], s[i]];
+        // long moves round a cylinder are cut into short pieces so they follow the curve
+        const n = rot ? Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / 2)) : 1;
+        const at = (t: number) => {
+          const [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          return rot ? onCylinder(x, y) : [wx(x), 0.35, wz(y)];
+        };
+        for (let k = 0; k < n; k++) pos.push(...at(k / n), ...at((k + 1) / n));
+      }
+    }
+    if (!pos.length) return;
+    frameLines = new LineSegments2(new LineSegmentsGeometry().setPositions(pos), frameMat);
+    (cyl ?? scene).add(frameLines);
+    if (galvoRot) {
+      // the object stands still under a galvo's frame: turned so the frame can be seen
+      const ys = shapes.flat().map((p) => p[1]);
+      const st = src.status;
+      shown = { y: (ys.reduce((a, b) => Math.min(a, b)) + ys.reduce((a, b) => Math.max(a, b))) / 2, headX: st?.x ?? NaN, headY: st?.y ?? NaN };
+      target.set(target.x, shown.y);
+    }
+  };
+  src.onOutput.add(followFrame);
+
   let travelOn = false;
   let travelSegs: number[][] | null = null;
   const buildTravel = (segs: number[][]) => {
@@ -596,13 +675,8 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
     if (!travelOn) return;
     const pos: number[] = [];
     if (rot) {
-      // on the cylinder, in its own frame (before it turns): around = the texture's u, along = X;
       // long moves round it are cut into short pieces so they follow the curve
-      const r = m.rotary.objectDiameter / 2 + 0.4;
-      const at = (x: number, sAt: number) => {
-        const th = aroundFraction(m, sAt) * Math.PI * 2;
-        return [x - AL / 2, -r * Math.sin(th), r * Math.cos(th)];
-      };
+      const at = onCylinder;
       for (const g of segs) {
         if (g[4] >= 0) continue;
         const n = Math.max(1, Math.ceil(Math.abs(g[3] - g[1]) / 2));
@@ -676,6 +750,18 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
       beam.scale.set(1, dir.length(), 1);
       beam.quaternion.setFromUnitVectors(up, dir.clone().normalize());
     }
+    // the frame: gone soon after it ends; its dot goes round by itself on a galvo card, else with the head
+    const gone = frame ? 0 : (now - frameTo) / FADE;
+    if (gone >= 1) dropFrame();
+    frameMat.opacity = 0.9 * Math.max(0, 1 - gone);
+    dot.visible = !!frame && !firing;
+    if (frame?.loops) {
+      const p = dotAt(frame.shapes, (now - frameFrom) / 1000);
+      if (p && cyl) cyl.localToWorld(dot.position.fromArray(onCylinder(...unturn(p[0], p[1]), 0.8)));
+      else if (p) dot.position.set(wx(p[0]), 0.8, wz(p[1]));
+    } else {
+      dot.position.set(hx, surfaceY + 0.8, hz);
+    }
     beam.visible = firing;
     spark.visible = firing;
     spark.position.set(hx, surfaceY + 0.4, hz);
@@ -693,6 +779,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
     controls.update();
     renderer.render(scene, camera);
   };
+  followFrame(); // one already running when the scene is rebuilt
   tick();
 
   const ro = new ResizeObserver(() => {
@@ -713,6 +800,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
       ro.disconnect();
       src.onBurns.delete(onBurns);
       src.onOutput.delete(follow);
+      src.onOutput.delete(followFrame);
       controls.dispose();
       renderer.dispose();
       renderer.domElement.remove();

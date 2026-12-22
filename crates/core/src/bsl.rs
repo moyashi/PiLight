@@ -483,8 +483,9 @@ fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) 
     }
 }
 
-/// A frame: the closed path traced with jumps (laser off) at the frame speed, `loops` times.
-pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecords {
+/// A frame: its shapes traced with jumps (laser off) at the frame speed, `loops` times; from one shape to the next at the
+/// jump speed, if that's faster.
+pub fn encode_frame(shapes: &[crate::silhouette::Trace], m: &Machine, loops: usize) -> JobRecords {
     let f = Field::new(m);
     // the frame is the red pointer: aimed by its own offset and scale
     let red = |x: f64, y: f64| {
@@ -494,11 +495,19 @@ pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecord
     let g = &m.galvo;
     let mut moves = Vec::new();
     let mut times = Vec::new();
-    if path.len() >= 2 {
+    if shapes.iter().any(|s| s.len() >= 2) {
+        // each line with its speed; the last shape goes back to the first
+        let mut lines = Vec::new();
+        for (i, s) in shapes.iter().enumerate() {
+            lines.extend(s.windows(2).map(|w| ([w[0], w[1]], g.frame_speed)));
+            if let (true, Some(&a), Some(&b)) = (shapes.len() > 1, s.last(), shapes[(i + 1) % shapes.len()].first()) {
+                lines.push(([a, b], g.jump_speed.max(g.frame_speed)));
+            }
+        }
         for _ in 0..loops.max(1) {
-            for w in path.windows(2) {
+            for (w, speed) in &lines {
                 let d = ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2)).sqrt();
-                let total = d / g.frame_speed.max(1.0) * 1e6;
+                let total = d / speed.max(1.0) * 1e6;
                 let pieces = (total / 667.0).ceil().max(1.0) as usize;
                 for k in 1..=pieces {
                     let r = k as f64 / pieces as f64;
@@ -515,8 +524,8 @@ pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecord
     // the frame's laser setting as Studio sent it (the laser stays off: jumps only)
     start.push(laser_rec(4800, 2880));
     start.push(record(2, 0x1a, &[0; 16]));
-    // to the start of the path before tracing
-    if let Some(&(x0, y0)) = path.first() {
+    // to the start of the first shape before tracing
+    if let Some(&(x0, y0)) = shapes.first().and_then(|s| s.first()) {
         let (x, y) = red(x0, y0);
         start.push(move_rec(false, 1000, 100, x, y));
     }
@@ -798,13 +807,13 @@ mod tests {
         assert_eq!(red_dot(&m, (100.0, 30.0)), (100.0, 30.0));
         m.galvo.red_dot_scale_x = 1.0;
         m.galvo.red_dot_scale_y = 1.0;
-        let plain = encode_frame(&[(100.0, 70.0), (40.0, 70.0)], &m, 1);
+        let plain = encode_frame(&[vec![(100.0, 70.0), (40.0, 70.0)]], &m, 1);
         // 2 % wider, 1 mm right and 0.5 mm up (Y up, as EZCAD writes it)
         m.galvo.red_dot_scale_x = 1.02;
         m.galvo.red_dot_offset_x = 1.0;
         m.galvo.red_dot_offset_y = 0.5;
         assert!(close(red_dot(&m, (100.0, 70.0)), (70.0 + 30.0 * 1.02 + 1.0, 69.5)));
-        let moved = encode_frame(&[(100.0, 70.0), (40.0, 70.0)], &m, 1);
+        let moved = encode_frame(&[vec![(100.0, 70.0), (40.0, 70.0)]], &m, 1);
         assert_ne!(plain.start, moved.start);
         // burns don't use it
         let f = Field::new(&m);

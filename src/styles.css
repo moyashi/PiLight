@@ -737,6 +737,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .frame-split .btn:last-child { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* the outline / box choice sits left of Frame, its icon large enough to read */
 .job-buttons .frame-mode { flex: none; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding: 2px 9px; font-size: 20px; line-height: 1; }
+.frame-mode .outline-icon { width: 17px; height: 17px; display: block; }
 
 /* ---- Help windows */
 .shortcuts-editor { width: min(1100px, 94vw); height: min(70vh, 640px); display: flex; flex-direction: column; }

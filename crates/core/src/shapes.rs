@@ -65,6 +65,25 @@ pub fn boolean(items: &[Vec<Path>], op: BoolOp) -> Vec<Path> {
     to_paths(vec![acc])
 }
 
+/// The outer edges of everything these closed shapes cover: shapes that touch become one, and holes and whatever lies
+/// inside another shape are gone.
+pub fn outer_edges(paths: &[Path]) -> Vec<Path> {
+    let mut cs = contours(paths);
+    // all the same way round, so none takes another away
+    for c in cs.iter_mut() {
+        let n = c.len();
+        let turn: f64 = (0..n).map(|i| c[i][0] * c[(i + 1) % n][1] - c[(i + 1) % n][0] * c[i][1]).sum();
+        if turn < 0.0 {
+            c.reverse();
+        }
+    }
+    // twice: the first goes round each group, the second swallows a group inside another's hole
+    for _ in 0..2 {
+        cs = cs.simplify_shape(FillRule::NonZero).into_iter().filter_map(|s| s.into_iter().next()).collect();
+    }
+    to_paths(vec![cs])
+}
+
 /// Offset closed shapes by `distance` mm (positive grows, negative shrinks).
 pub fn offset(paths: &[Path], distance: f64, round: bool) -> Vec<Path> {
     let cs = contours(paths);

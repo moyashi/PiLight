@@ -7,6 +7,7 @@
 //! told to start (0x05, after the first two lists, as recorded). Stop is the card's own stop (0x1f),
 //! which the recording used to end the frame; it wasn't recorded during a burn.
 
+use pilight_core::silhouette::Trace;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::Receiver;
@@ -44,7 +45,7 @@ use crate::session::{Cmd, ConsoleMsg, Heard, Host, MeasureHow, Next, Progress, S
 const FRAME_LOOPS: usize = 40;
 
 struct Run {
-    frame: Option<(Vec<(f64, f64)>, Box<Machine>)>,
+    frame: Option<(Vec<Trace>, Box<Machine>)>,
     /// lists still to send, with the µs of motion in each
     queue: Feed,
     sent_lists: usize,
@@ -209,12 +210,16 @@ impl Session for Jcz {
         Next::Go
     }
 
-    fn planned_frame(&mut self, h: &Host, path: Vec<(f64, f64)>, machine: Box<Machine>, _thickness: f64) {
+    fn planned_frame(&mut self, h: &Host, path: Vec<(f64, f64)>, machine: Box<Machine>, thickness: f64) {
+        self.planned_shapes(h, vec![path], machine, thickness)
+    }
+
+    fn planned_shapes(&mut self, h: &Host, shapes: Vec<Trace>, machine: Box<Machine>, _thickness: f64) {
         if self.run.is_some() {
             h.console("error", "The laser is busy; stop it first.".into());
             return;
         }
-        if path.len() < 2 {
+        if !shapes.iter().any(|s| s.len() >= 2) {
             return;
         }
         if let Err(e) = begin(&mut self.link, true) {
@@ -224,7 +229,7 @@ impl Session for Jcz {
         let mut l = jcz::frame_header(&machine);
         let mut at = (jcz::CENTRE, jcz::CENTRE);
         while l.cmds.len() < jcz::LIST_LEN * 2 {
-            at = jcz::frame_loops(&mut l, &path, &machine, at, FRAME_LOOPS);
+            at = jcz::frame_loops(&mut l, &shapes, &machine, at, FRAME_LOOPS);
         }
         let mut first = Feed::default();
         l.take_full().into_iter().for_each(|b| first.push(b, 0));
@@ -232,7 +237,7 @@ impl Session for Jcz {
         h.console("info", "Framing — press Stop when you're done.".into());
         status_ev(h.app, "Run");
         self.run = Some(Run {
-            frame: Some((path, machine)),
+            frame: Some((shapes, machine)),
             queue: first,
             sent_lists: 0,
             started_card: false,
@@ -305,10 +310,10 @@ impl Session for Jcz {
                 let mut fed = 0;
                 while fed < 4 {
                     if r.queue.is_empty() {
-                        if let Some((path, m)) = r.frame.as_ref() {
+                        if let Some((shapes, m)) = r.frame.as_ref() {
                             // more of the outline, sent as full lists only (padding would end the frame)
                             while r.frame_rest.cmds.len() < jcz::LIST_LEN {
-                                r.frame_at = jcz::frame_loops(&mut r.frame_rest, path, m, r.frame_at, FRAME_LOOPS);
+                                r.frame_at = jcz::frame_loops(&mut r.frame_rest, shapes, m, r.frame_at, FRAME_LOOPS);
                             }
                             r.frame_rest.take_full().into_iter().for_each(|b| r.queue.push(b, 0));
                             continue;

@@ -99,7 +99,10 @@ real job.
 3. Move the material until the frame sits where you want it.
 4. Press **Framing…** again (or **Stop**) to stop.
 
-The small button left of **Frame** switches between the outline round what burns and the job's bounding box.
+The small button left of **Frame** chooses what's traced: the job's bounding box (**▭**), a rubber band stretched round
+everything (**⬠**) or the **outline** (a letter's outline), the outer edge of each shape by itself. The outline shows a
+round or odd-shaped job as it is, and text letter by letter. On most lasers the red pointer stays lit as it goes from one
+shape to the next, so you may see faint lines between them.
 
 If the red frame and the burn don't line up, align them in **Tools ▸ Calibrate Laser… ▸ Red dot** (see
 [Red dot](10-calibration.md#red-dot)).

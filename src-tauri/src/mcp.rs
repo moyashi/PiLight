@@ -88,7 +88,7 @@ pub fn guard(cmd: &Cmd) -> R<()> {
                 move_ok()
             }
         }
-        Cmd::FrameV2(..) | Cmd::Measure { .. } | Cmd::LookAt { .. } | Cmd::CameraSnap(..) | Cmd::RotaryTurn(..) => move_ok(),
+        Cmd::FrameV2(..) | Cmd::FrameShapes(..) | Cmd::Measure { .. } | Cmd::LookAt { .. } | Cmd::CameraSnap(..) | Cmd::RotaryTurn(..) => move_ok(),
         // jobs, the laser's own prompts (which can lead to a job starting), red-dot surveys
         _ => Err(NO_FIRE.to_string()),
     }

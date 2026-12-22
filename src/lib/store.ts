@@ -1,3 +1,5 @@
+import type { FrameMode } from "./frame";
+import type { SimFrame } from "./simFrame";
 import { t } from "./i18n";
 import { isSubKey, patchSub, splitKey, subKey, toSub } from "./subLayers";
 import { useSyncExternalStore } from "react";
@@ -85,10 +87,12 @@ export interface AppState {
   selectedOnly: boolean;
   /** the part of the design `output` is of (`runKey`) */
   outputKey: string;
-  /** Frame traces the bounding box, or the outline round what burns */
-  frameMode: "box" | "outline";
+  /** what Frame traces; "outline" on galvo lasers only (`frameModeOn`, frame.ts) */
+  frameMode: FrameMode;
   /** a frame that loops until stopped is running (galvo lasers): the Frame button reads "Framing…" and stops it */
   framing: boolean;
+  /** the frame this tab's simulated laser traces, for the Virtual Laser window to draw */
+  simFrame: SimFrame | null;
   /** where the head was when the last job or frame was sent (Start From: Current position puts the job there): the
    *  canvas draws the head on the design while it runs (PiLight#86) */
   runFrom: Pt | null;
@@ -351,6 +355,7 @@ let state: AppState = {
   outputKey: "",
   frameMode: "box",
   framing: false,
+  simFrame: null,
   runFrom: null,
   paused: false,
   session: 0,
@@ -651,7 +656,7 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
+  "selectedOnly", "outputKey", "frameMode", "framing", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];

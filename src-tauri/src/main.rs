@@ -1561,6 +1561,28 @@ fn frame_xtool_v2(state: State<AppState>, session: u64, path: Vec<(f64, f64)>, m
     send(&state, session, Cmd::FrameV2(path, Box::new(machine), thickness))
 }
 
+/// The outer edges of what burns, for a galvo's outline frame (`moved`: `Output::moved` of the same design). Empty when
+/// there's too much to trace.
+#[tauri::command]
+async fn silhouette(state: State<'_, AppState>, doc: Doc, machine: Machine, moved: [f64; 2]) -> R<Vec<pilight_core::silhouette::Trace>> {
+    let images = state.images.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = images.lock().unwrap();
+        pilight_core::silhouette::silhouette(&doc, &machine, &store, moved)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Galvo lasers: trace these shapes (design mm) one after another with the red dot, until Stop.
+#[tauri::command]
+fn frame_shapes(state: State<AppState>, session: u64, shapes: Vec<pilight_core::silhouette::Trace>, machine: Machine, thickness: f64) -> R<()> {
+    if let Some(why) = pilight_core::plugin::plugin_for(&machine).no_rotary(&machine) {
+        return Err(why);
+    }
+    send(&state, session, Cmd::FrameShapes(shapes, Box::new(machine), thickness))
+}
+
 #[tauri::command]
 fn frame_job(state: State<AppState>, session: u64, gcode: String) -> R<()> {
     send(&state, session, Cmd::Frame(gcode.lines().map(String::from).collect()))
@@ -1888,6 +1910,8 @@ fn main() {
             start_job,
             frame_job,
             frame_xtool_v2,
+            silhouette,
+            frame_shapes,
             stop_job,
             set_sim_speed,
             set_open_panels,
