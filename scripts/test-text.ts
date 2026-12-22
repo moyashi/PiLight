@@ -7,6 +7,7 @@ let drawn: Drawn[] = [];
 const PNG = "iVBORw0KGgo=";
 const read: string[] = [];
 const fontPx = (font: string) => Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 10);
+let canvases: { font: string; width: number; height: number }[] = [];
 function fakeCanvas() {
   const ctx: any = {
     font: "10px sans-serif",
@@ -22,7 +23,8 @@ function fakeCanvas() {
       for (const ch of Array.from(t)) { drawn.push({ ch, x: at, y, align: ctx.textAlign }); at += fontPx(ctx.font) * 0.6; }
     },
   };
-  return { width: 0, height: 0, getContext: () => ctx, toDataURL: () => "data:image/png;base64," };
+  const c = { width: 0, height: 0, getContext: () => ctx, toDataURL: () => { canvases.push({ font: ctx.font, width: c.width, height: c.height }); return "data:image/png;base64,"; } };
+  return c;
 }
 const invoke = async (cmd: string, a: any) => {
   if (cmd === "trace_png") return [{ closed: true, pts: [{ x: a.x, y: a.y }, { x: a.x + a.w, y: a.y }, { x: a.x + a.w, y: a.y + a.h }, { x: a.x, y: a.y + a.h }] }];
@@ -90,6 +92,31 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     const { drawn: d } = await add({ text: "开门\n营业中", orientation: "vertical" });
     check(at(d, "开").x > at(d, "营").x, "Chinese vertical text runs its columns right to left");
     check(near(at(d, "开").y, at(d, "营").y), "Chinese columns start at the top too");
+  }
+
+  // how finely it's drawn: small text as finely as large, a big block of small text only as much as the canvas holds
+  {
+    const { densityFor, textToPaths } = await import("../src/lib/actions/text");
+    const small = { size: 3, font: "Arial", bold: false, italic: false };
+    const width = async (content: string, size = 3) => {
+      canvases = [];
+      await textToPaths({ ...small, size, content } as any, 0, 0);
+      return canvases[canvases.length - 1];
+    };
+    const one = await width("AB");
+    check(near(fontPx(one.font), 450), "3 mm text is drawn at 150 px per mm");
+    check(near(fontPx((await width("AB", 50)).font), 1200), "50 mm text is drawn 1200 px high");
+    const block = await width(Array(14).fill("M".repeat(55)).join("\n"));
+    check(block.width * block.height <= 16e6 && block.width <= 16000 && fontPx(block.font) >= 120, "a block of 3 mm text fits the canvas, no coarser than it was");
+    check(densityFor(3, 150, 60000, 40000) === 40 && densityFor(100, 12, 40000, 9000) === 12, "never coarser than text was before");
+    const guide = { closed: false, pts: [{ x: 0, y: 0 }, { x: 500, y: 0 }] };
+    const tall = async (size: number) => {
+      const p = await textToPaths({ ...small, size, content: "A", onPath: { guide, offset: 0, spacing: 0, lift: 0, flip: false } } as any, 0, 0);
+      const ys = p.flatMap((q) => q.pts.map((t) => t.y));
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const [t10, t20] = [await tall(10), await tall(20)];
+    check(t20 > t10 * 1.8, `text on a path changes size (${t10} → ${t20})`);
   }
 
   // something that isn't "vertical" stays horizontal

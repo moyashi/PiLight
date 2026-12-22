@@ -201,7 +201,9 @@ async fn trace_centerline(state: State<'_, AppState>, image_id: String, x: f64, 
 #[tauri::command]
 fn trace_png(data: String, x: f64, y: f64, w: f64, h: f64, threshold: f32) -> R<Vec<Path>> {
     let img = raster::decode_gray(&b64(&data)?)?;
-    Ok(trace_into_rect(&img, x, y, w, h, threshold))
+    let (sx, sy) = (w / img.w as f64, h / img.h as f64);
+    // text only: straightened by the pixel, however small the text (0.02 mm is several pixels of a 3 mm letter)
+    Ok(trace::trace(&img.data, img.w, img.h, threshold, 0.6, |px, py| Pt::new(x + px * sx, y + py * sy)))
 }
 
 /// Number of pages in a PDF / AI file.

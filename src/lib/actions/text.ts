@@ -17,11 +17,29 @@ import { plain } from "./shapes";
 
 const glyphCache = new Map<string, Glyph>();
 
+/** How finely text is drawn before it's traced, px per mm: letters 1200 px high, so small text gets the detail large
+ *  text has (pull request 138). */
+const textDensity = (size: number) => Math.max(8, Math.min(150, 1200 / size));
+
+/** The largest picture small text is drawn in at its finest. Past what the canvas can hold it comes out blank, and well
+ *  before that it's slow. */
+const TEXT_AREA = 16e6, TEXT_SIDE = 16000;
+
+/** The density for a text whose picture at `px` needs w × h pixels: less for a long or many-lined small text, though
+ *  never under what all text had before (40 px per mm). */
+export function densityFor(size: number, px: number, w: number, h: number) {
+  const k = Math.min(Math.sqrt(TEXT_AREA / (w * h)), TEXT_SIDE / Math.max(w, h));
+  return k >= 1 ? px : Math.min(px, Math.max(Math.min(40, textDensity(size)), px * k * 0.98));
+}
+
+/** Curves through a traced text. A little over a pixel of tolerance: less follows the pixels' steps, more rounds the letters. */
+const smoothText = (raw: Path[], pxPerMm: number) => api.fitCurves(raw, 1.25 / pxPerMm, 45).catch(() => raw);
+
 const inkOf = (m: TextMetrics): Ink => ({ left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent });
 
 /** One glyph per character, each in its own frame (pen at 0,0, baseline y = 0), with kerned advances. */
 async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
-  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
+  const pxPerMm = textDensity(spec.size);
   const fontPx = spec.size * pxPerMm;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
   const c = document.createElement("canvas");
@@ -41,7 +59,8 @@ async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
       out.push({ advance, paths: [] });
       continue;
     }
-    const key = `${font}|${ch}`;
+    // (the size too: many sizes are drawn equally large)
+    const key = `${font}|${spec.size}|${ch}`;
     let g = glyphCache.get(key);
     if (!g) {
       const pad = Math.ceil(fontPx * 0.25);
@@ -60,7 +79,7 @@ async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
       gx.textBaseline = "alphabetic";
       gx.fillText(ch, room.x, room.y + above);
       const raw = await api.tracePng(gc.toDataURL("image/png"), -room.x / pxPerMm, -(room.y + above) / pxPerMm, gc.width / pxPerMm, gc.height / pxPerMm, 0.5);
-      const paths = await api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
+      const paths = await smoothText(raw, pxPerMm);
       g = { advance: 0, paths };
       glyphCache.set(key, g);
     }
@@ -73,13 +92,15 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
   // variable text renders with this job's values
   spec = { ...spec, content: expand(spec.content, getState().doc.vars ?? defaultVars()) };
   if (spec.onPath) return layoutOnPath(await glyphsFor(spec), spec.onPath);
-  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
+  return spec.orientation === "vertical" ? verticalPaths(spec, x, y) : horizontalPaths(spec, x, y);
+}
+
+async function horizontalPaths(spec: TextSpec, x: number, y: number, pxPerMm = textDensity(spec.size)): Promise<Path[]> {
   const fontPx = spec.size * pxPerMm;
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
   ctx.font = font;
-  if (spec.orientation === "vertical") return verticalPaths(spec, x, y);
   const lay = layoutText(spec.content, (t) => ctx.measureText(t).width, fontPx, {
     align: spec.align ?? "left",
     lineSpacing: spec.lineSpacing ?? 1.2,
@@ -99,6 +120,8 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
     Math.ceil((n - 1) * fontPx * (spec.lineSpacing ?? 1.2) + fontPx * 1.3 + pad * 2),
     fontPx * 0.1,
   );
+  const less = densityFor(spec.size, pxPerMm, room.w, room.h);
+  if (less < pxPerMm) return horizontalPaths(spec, x, y, less);
   c.width = room.w;
   c.height = room.h;
   ctx.fillStyle = "#fff";
@@ -115,8 +138,7 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
   const data = c.toDataURL("image/png");
   const wMm = c.width / pxPerMm, hMm = c.height / pxPerMm;
   const raw = await api.tracePng(data, x - room.x / pxPerMm, y - room.y / pxPerMm, wMm, hMm, 0.5);
-  // smooth the pixel outline into real curves (half a render pixel of tolerance)
-  return api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
+  return smoothText(raw, pxPerMm);
 }
 
 /**
@@ -128,8 +150,7 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
 /** Chinese, Japanese or Korean letters: vertical text in those scripts runs its columns right to left. */
 export const columnsRightToLeft = (content: string) => /[\u1100-\u11ff\u3040-\u30ff\u3100-\u312f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/.test(content);
 
-async function verticalPaths(spec: TextSpec, x: number, y: number) {
-  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
+async function verticalPaths(spec: TextSpec, x: number, y: number, pxPerMm = textDensity(spec.size)): Promise<Path[]> {
   const fontPx = spec.size * pxPerMm;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
   const cols = spec.content.split("\n").map((l) => Array.from(l));
@@ -154,6 +175,8 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
     at.map((a) => ({ ink: inkOf(ctx.measureText(a.ch)), x: a.x, y: a.y })),
     pad, Math.ceil((cols.length - 1) * pitch + fontPx + pad * 2), Math.ceil(tall + fontPx * 0.4 + pad * 2), fontPx * 0.1,
   );
+  const less = densityFor(spec.size, pxPerMm, room.w, room.h);
+  if (less < pxPerMm) return verticalPaths(spec, x, y, less);
   // (setting its size clears the canvas and what was set on it)
   c.width = room.w;
   c.height = room.h;
@@ -165,7 +188,7 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
   ctx.textBaseline = "top";
   for (const a of at) ctx.fillText(a.ch, room.x + a.x, room.y + a.y);
   const raw = await api.tracePng(c.toDataURL("image/png"), x - room.x / pxPerMm, y - room.y / pxPerMm, c.width / pxPerMm, c.height / pxPerMm, 0.5);
-  return api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
+  return smoothText(raw, pxPerMm);
 }
 
 /** How a new text looks: as the last text that was changed or picked to type in (the user, 2026-12-21, #122), kept

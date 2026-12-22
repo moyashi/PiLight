@@ -140,3 +140,33 @@ fn traced_bitmap_disc_becomes_a_clean_circle() {
     let worst = f.pts.iter().map(|p| ((p.x - 15.0).hypot(p.y - 15.0) - 10.0).abs()).fold(0.0, f64::max);
     assert!(worst < 0.15, "radius error {worst}");
 }
+
+/// Letters of any size, drawn 1200 px high (at most 150 px per mm) and traced: a ring and a square corner come out as a
+/// few smooth curves on the shape, not as the pixels' steps (pull request 138, and large text after it).
+#[test]
+fn traced_text_is_smooth_at_every_size() {
+    for size in [3.0f64, 10.0, 50.0] {
+        let d = (1200.0 / size).min(150.0);
+        // a round stroke 0.7 of the text's size across, and a square beside it
+        let (r, c) = (0.35 * size, 0.5 * size);
+        let (q0, q1) = (1.0 * size, 1.4 * size);
+        let (w, h) = ((1.6 * size * d) as usize, (size * d) as usize);
+        let mut g = vec![1.0f32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let (px, py) = ((x as f64 + 0.5) / d, (y as f64 + 0.5) / d);
+                if (px - c).hypot(py - c) <= r || (px >= q0 && px <= q1 && py >= 0.3 * size && py <= 0.7 * size) {
+                    g[y * w + x] = 0.0;
+                }
+            }
+        }
+        let traced = trace(&g, w, h, 0.5, 0.6, |x, y| Pt::new(x / d, y / d));
+        let fitted = fit_paths(&traced, FitOptions { tolerance: 1.25 / d, corner_angle: 45.0 });
+        assert_eq!(fitted.len(), 2);
+        let (disc, square) = if fitted[0].pts[0].x < 0.9 * size { (&fitted[0], &fitted[1]) } else { (&fitted[1], &fitted[0]) };
+        assert!(nodes(disc) <= 12, "{size} mm: {} nodes in a ring", nodes(disc));
+        let worst = disc.pts.iter().map(|p| ((p.x - c).hypot(p.y - c) - r).abs()).fold(0.0, f64::max);
+        assert!(worst < 2.0 / d, "{size} mm: {worst} mm off");
+        assert_eq!(nodes(square), 4, "{size} mm: a square keeps its four corners");
+    }
+}
