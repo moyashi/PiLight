@@ -55,6 +55,10 @@ same laser as before, for every power. Where the data came from:
   the origin at the front left (the laser's own `$30` wins when PiLight reads it). The wiki gives the K2 Pro 500 × 300 mm in one place and
   500 × 320 in another; the smaller is used. The K40 / K70 Max and X5 / X10 Pro match Atomstack's lasers of the same
   names. The NOVA (fiber and blue galvo) is left out: its controller isn't documented.
+- Hansmaker F1 Pro (2026-12-22): lenses, frequency, top speed and mirrors (galvo 2 is X, both reversed) from a published
+  review that set it up in LightBurn; not from Hansmaker. BSL card: inferred from the Cypress driver the review installs
+  for it, not confirmed. Each laser comes with a card of its own galvo numbers. The G20 (MOPA) and J20H are left out: their
+  controllers, and the G20's work area, couldn't be found.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
   theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
   confirmed for the T1, so they aren't included.
