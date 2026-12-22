@@ -836,7 +836,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | GRBL diode lasers: about 170 models from Atomstack, Creality, iKier, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Ortur Laser Master 2, Longer Nano, Sculpfun, Creality Falcon A1, Creality Falcon2 Pro 60 W, AlgoLaser Delta 22 W, AlgoLaser DIY Kit, FoxAlien LE-4040, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board, OMTech K40+, Wizmaker Wand 12 W); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech SH-G350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |
-| xTool F2 Ultra | Wi-Fi, USB | ✓ Jobs, framing, camera, auto focus |
+| xTool F2 Ultra | Wi-Fi, USB | ✓ Jobs with the MOPA, the diode or both, framing, camera, auto focus |
 | xTool F1 / F1 Ultra | Wi-Fi | ✓ Jobs, framing, pause and stop (an owner's test). The camera photo may still be upside down |
 | xTool F2 Ultra UV | USB | ✓ Connect, frame, burn. Wi-Fi, camera, focus and pictures not yet tried |
 | xTool P2 / P2S | Wi-Fi, USB | ✓ Jobs and camera on a P2S |

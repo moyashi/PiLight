@@ -433,6 +433,25 @@ export function LayersPanel() {
               <input className="name-input" value={layer.name} placeholder={t("Layer Name")} onChange={(e) => up({ name: e.target.value })} />
             </div>
           </div>
+          {/* lasers with two sources: which one comes first, above Mode (the user, 2026-12-22) */}
+          {blueIr && layer.mode !== "tool" && (
+            <Select<"blue" | "ir">
+              label={t("Laser source")}
+              value={layer.laserSource === "ir" ? "ir" : "blue"}
+              options={[["blue", t("Blue")], ["ir", t("Infrared")]]}
+              onChange={(v) => up({ laserSource: v })}
+              hint={t("Which of the laser's two sources burns this layer")}
+            />
+          )}
+          {twoSources && layer.mode !== "tool" && (
+            <Select<"mopa" | "diode">
+              label={t("Laser source")}
+              value={layer.laserSource === "diode" ? "diode" : "mopa"}
+              options={[["mopa", t("MOPA (fiber)")], ["diode", t("Diode (blue)")]]}
+              onChange={(v) => up({ laserSource: v })}
+              hint={t("Which of the laser's two sources burns this layer")}
+            />
+          )}
           {/* Passes beside Mode, to keep the panel short (the user, 2026-12-09); tool layers have no passes */}
           <div className={layer.mode !== "tool" && !plasma ? "grid2" : undefined}>
           <Select<ModeChoice>
@@ -471,30 +490,8 @@ export function LayersPanel() {
           <div className="grid2">
             <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={layer.speed} min={Math.max(0.1, rng("speed").min ?? 0)} max={rng("speed").max} step={rng("speed").step ?? 1} onChange={(speed) => up({ speed })} />
             {has("power") && <Num label={t("Power")} unit="%" value={layer.powerMax} min={rng("power").min ?? 0} max={rng("power").max ?? 100} step={rng("power").step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
-            {/* galvos and xTool lasers: the laser source, frequency and pulse width come right after speed and power,
-                above DPI (the user, 2026-12-10: they matter most) */}
-            {blueIr && (
-              <div className="grid-row">
-                <Select<"blue" | "ir">
-                  label={t("Laser source")}
-                  value={layer.laserSource === "ir" ? "ir" : "blue"}
-                  options={[["blue", t("Blue")], ["ir", t("Infrared")]]}
-                  onChange={(v) => up({ laserSource: v })}
-                  hint={t("Which of the laser's two sources burns this layer")}
-                />
-              </div>
-            )}
-            {twoSources && (
-              <div className="grid-row">
-                <Select<"mopa" | "diode">
-                  label={t("Laser source")}
-                  value={layer.laserSource === "diode" ? "diode" : "mopa"}
-                  options={[["mopa", t("MOPA (fiber)")], ["diode", t("Diode (blue)")]]}
-                  onChange={(v) => up({ laserSource: v })}
-                  hint={t("Which of the laser's two sources burns this layer")}
-                />
-              </div>
-            )}
+            {/* galvos and xTool lasers: the frequency and pulse width come right after speed and power, above DPI
+                (the user, 2026-12-10: they matter most) */}
             {has("frequency") && !(twoSources && layer.laserSource === "diode") && (
               <>
                 {frequencyField()}
