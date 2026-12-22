@@ -187,7 +187,7 @@
  "{v}, {v2} mm": "{v}, {v2} mm",
  "{v}. PiLight uses the file's {fieldSize} mm.": "{v}。PiLight 使用文件中的 {fieldSize} 毫米。",
  "{v}{notes}\n\nAdd it to PiLight's lasers?": "{v}{notes}\n\n要添加到 PiLight 的激光器中吗？",
- "{v}{v2}\n\nRight-click for more": "{v}{v2}\n\n右键查看更多",
+ "{v}{v2}\n\nDrag to change the order. Right-click for more": "{v}{v2}\n\n拖动可更改顺序。右键查看更多",
  "{value}": "{value}",
  "{value} isn't installed on this computer — a fallback font is used": "此电脑未安装 {value}——已使用替代字体",
  "{w} px": "{w} px",

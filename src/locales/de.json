@@ -187,7 +187,7 @@
  "{v}, {v2} mm": "{v}, {v2} mm",
  "{v}. PiLight uses the file's {fieldSize} mm.": "{v}. PiLight verwendet die {fieldSize} mm aus der Datei.",
  "{v}{notes}\n\nAdd it to PiLight's lasers?": "{v}{notes}\n\nZu PiLights Lasern hinzufügen?",
- "{v}{v2}\n\nRight-click for more": "{v}{v2}\n\nRechtsklick für mehr",
+ "{v}{v2}\n\nDrag to change the order. Right-click for more": "{v}{v2}\n\nZiehen, um die Reihenfolge zu ändern. Rechtsklick für mehr",
  "{value}": "{value}",
  "{value} isn't installed on this computer — a fallback font is used": "{value} ist auf diesem Computer nicht installiert — eine Ersatzschrift wird verwendet",
  "{w} px": "{w} px",

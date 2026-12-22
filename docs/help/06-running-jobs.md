@@ -110,6 +110,7 @@ go to origin, air on or off, and so on.
 - Click a macro to send it. Macros that would turn the laser on are marked ✸ and always ask first.
 - **＋ New macro…** makes one. You can start from a ready-made one or write your own, give it a **Button name** and
   a **Color**, and **Try it** before you save.
+- Drag a macro up or down to change the order, for example to keep the ones that belong together next to each other.
 - Right-click a macro to run, edit, duplicate, move or delete it.
 
 Each laser keeps its own macros. The same **Macros ▾** button is in the **Console** pane.

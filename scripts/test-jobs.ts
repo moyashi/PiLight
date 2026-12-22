@@ -444,6 +444,15 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
     check(!Object.keys(P.getPrefs().fieldUnits).length && !Object.keys(P.sanitizePrefs({ fieldUnits: [1] }).fieldUnits).length, "and forgotten when it's the default again");
   }
 
+  // macros dragged to another place (PiLight#144)
+  {
+    const { moveMacro } = await import("../src/lib/macros");
+    const list = ["a", "b", "c", "d"].map((id) => ({ id, name: id, gcode: "$H" }));
+    const moved = (id: string, at: number) => moveMacro(list, id, at).map((m) => m.id).join("");
+    check(moved("a", 3) === "bcad" && moved("d", 0) === "dabc" && moved("b", 4) === "acdb", "a dragged macro lands where the line shows");
+    check(moved("b", 1) === "abcd" && moved("b", 2) === "abcd" && moved("x", 0) === "abcd", "dropped where it was, nothing changes");
+  }
+
   if (failed) {
     console.error(`${failed} of ${checks} job checks failed.`);
     process.exit(1);

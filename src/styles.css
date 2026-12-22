@@ -608,9 +608,14 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .macro-drop { position: relative; flex: none; }
 .macro-toggle.on { border-color: var(--accent); }
 .macro-menu { position: fixed; z-index: 45; width: min(360px, 80vw); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); padding: 4px; display: flex; flex-direction: column; }
-.macro-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.macro-item { position: relative; user-select: none; -webkit-user-select: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .macro-item:hover { background: var(--panel-2); }
 .macro-item.off { opacity: 0.6; }
+.macro-item.moving { opacity: 0.4; }
+/* dragging a macro: a line where it will land, as for layers */
+.macro-item.drop-above::before, .macro-item.drop-below::after { content: ""; position: absolute; left: 4px; right: 4px; height: 2px; background: var(--accent); border-radius: 1px; pointer-events: none; }
+.macro-item.drop-above::before { top: -1px; }
+.macro-item.drop-below::after { bottom: -1px; }
 .macro-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--line); box-sizing: border-box; }
 .macro-name { white-space: nowrap; }
 .macro-fire { color: var(--laser); font-size: 11px; }
