@@ -1987,7 +1987,7 @@
  "On this laser, measure it by hand: engrave a small cross, move the head until the dot sits on it, and type how far right and towards the front of the beam the dot is in Device Settings ▸ Machine ▸ Dot offset X / Y.",
  "On USB ·",
  "On, and listening on this computer only.{v}",
- "On: an imported image gets its own center anchor (Position & Size). Off: it gets the anchor last picked. Other objects keep theirs.",
+ "On: an imported image gets a center anchor (Position & Size). Off: it starts at the bottom left, like other new objects.",
  "On: copies turn to face the center, like spokes. Off: they keep their orientation.",
  "On: every image you import or drop gets a new image layer, with its own settings. Off: it goes on the image layer in use, or the first one in the list.",
  "On: shown as they'll engrave, with their image settings (brightness, contrast, dithering…) applied. Off: as imported. Only changes the view: the laser always uses the settings.",

@@ -123,7 +123,7 @@ export async function pictureItem(name: string, b64: string, mime: string, layer
   const item: ImageItem = {
     kind: "image", id: newId(), layerId: layerId ?? (getPrefs().imageOwnLayer ? ownImageLayer() : layerFor("image")), name, imageId: info.id,
     x: (bedW - w) / 2, y: (bedH - h) / 2, w, h, brightness: 0, contrast: 0, gamma: 1, invert: false,
-    // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the current one (addItems)
+    // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the default (addItems)
     ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
   };
   return { item, px: info };

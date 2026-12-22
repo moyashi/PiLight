@@ -120,7 +120,8 @@ export const DEFAULT_PREFS: Prefs = {
   imageDpi: 254,
   fitImports: true,
   imageOwnLayer: true,
-  centerAnchorOnImport: true,
+  // off: pictures start with the same anchor as everything else (the user, 2026-12-22, issue 134)
+  centerAnchorOnImport: false,
   // both off: a picture looks as it did in its file until asked otherwise (the user, 2026-12-19, issue 67)
   showImageAdjustments: false,
   grayImports: false,

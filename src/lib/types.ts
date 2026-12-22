@@ -205,7 +205,7 @@ export interface VectorItem {
   groupId?: string;
   /** groups it was in before groupId, innermost first; Ungroup brings the last back */
   innerGroups?: string[];
-  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: the current default, `loadAnchor`) */
+  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: `DEFAULT_ANCHOR`) */
   anchor?: [number, number];
 }
 
@@ -240,7 +240,7 @@ export interface ImageItem {
   groupId?: string;
   /** groups it was in before groupId, innermost first; Ungroup brings the last back */
   innerGroups?: string[];
-  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: the current default, `loadAnchor`) */
+  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: `DEFAULT_ANCHOR`) */
   anchor?: [number, number];
 }
 

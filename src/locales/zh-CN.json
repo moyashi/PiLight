@@ -1987,7 +1987,7 @@
  "On this laser, measure it by hand: engrave a small cross, move the head until the dot sits on it, and type how far right and towards the front of the beam the dot is in Device Settings ▸ Machine ▸ Dot offset X / Y.": "这台激光请手动测量：雕刻一个小十字，移动激光头直到红点落在十字上，然后在 设备设置 ▸ 机器 ▸ 红点偏移 X / Y 中填写红点在光束右侧和前方的距离。",
  "On USB ·": "通过 USB ·",
  "On, and listening on this computer only.{v}": "已打开，仅在此电脑上监听。{v}",
- "On: an imported image gets its own center anchor (Position & Size). Off: it gets the anchor last picked. Other objects keep theirs.": "开：导入的图像使用自己的中心锚点（位置和尺寸）。关：使用上次选择的锚点。其他对象保持不变。",
+ "On: an imported image gets a center anchor (Position & Size). Off: it starts at the bottom left, like other new objects.": "开：导入的图像使用中心锚点（位置和尺寸）。关：锚点从左下角开始，与其他新对象相同。",
  "On: copies turn to face the center, like spokes. Off: they keep their orientation.": "开：副本朝向中心旋转，像辐条一样。关：保持原方向。",
  "On: every image you import or drop gets a new image layer, with its own settings. Off: it goes on the image layer in use, or the first one in the list.": "开启：每张导入或拖入的图片都会得到一个新的图片图层，有自己的设置。关闭：放到当前使用的图片图层，或列表中的第一个图片图层。",
  "On: shown as they'll engrave, with their image settings (brightness, contrast, dithering…) applied. Off: as imported. Only changes the view: the laser always uses the settings.": "开：按雕刻效果显示，应用图像设置（亮度、对比度、抖动…）。关：按导入原样显示。仅影响显示：激光始终使用这些设置。",

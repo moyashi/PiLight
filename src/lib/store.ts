@@ -6,7 +6,7 @@ import { freeLayerColor, NEW_LAYER_ORDER, withUniqueColors } from "./layerColors
 import { modeChoice, modePatch } from "./layerMode";
 import { settingsOf } from "./library";
 import { getPrefs } from "./prefs";
-import { loadAnchor } from "./anchor";
+import { DEFAULT_ANCHOR } from "./anchor";
 import { isIn, levelOf, pathTo, putIn } from "./groups";
 
 // The app was called SME-Burn: carry its saved preferences over to the new names, once.
@@ -878,9 +878,8 @@ export function removeSubLayer(key: string) {
 }
 
 export function addItems(items: Item[]) {
-  // new items take the current default anchor unless they bring their own (pasted copies, imported images)
-  const a = loadAnchor();
-  items = items.map((it) => (it.anchor ? it : { ...it, anchor: a }));
+  // new items take the default anchor unless they bring their own (pasted copies, imported images)
+  items = items.map((it) => (it.anchor ? it : { ...it, anchor: DEFAULT_ANCHOR }));
   commit({ ...state.doc, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
 }
 

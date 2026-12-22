@@ -210,7 +210,8 @@ The **Position & Size** toolbar shows where the selection is and how big it is, 
 - The **anchor** (the 3 × 3 grid of squares): picks which point of the selection X and Y refer to, and which point
   stays put when you resize or rotate. The middle square is the center; the corners and sides are the box's corners
   and sides. Each object remembers its own anchor; when the selected objects have different anchors, no square is
-  lit. The anchor you pick last is used for new objects.
+  lit. New objects always start at the bottom-left corner, so X 0 and Y 0 put an object in the lower-left corner of
+  the work area.
 - **Rotate**: type an angle in degrees and press **Enter** to turn the selection about its anchor point. A positive
   angle turns counterclockwise, a negative one clockwise.
 

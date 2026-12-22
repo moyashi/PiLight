@@ -324,7 +324,19 @@ function check(ok: unknown, what: string) {
 
   // resize handles: free without Shift, proportions kept with it (corner or side)
   {
-    const { resizeBy } = await import("../src/lib/anchor");
+    const { resizeBy, anchorOf } = await import("../src/lib/anchor");
+    const { sanitizePrefs: prefsOf } = await import("../src/lib/prefs");
+    const A = await import("../src/lib/store");
+    const was = A.getState().doc;
+    const rect = (id: string, anchor?: [number, number]) => ({ kind: "vector", id, layerId: was.layers[0].id, name: id, paths: [{ closed: true, nodes: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }] }], ...(anchor ? { anchor } : {}) }) as never;
+    const of = (id: string) => anchorOf(A.getState().doc.items.filter((i) => i.id === id))?.join();
+    A.addItems([rect("an1")]);
+    A.updateItems(["an1"], (it) => ({ ...it, anchor: [1, 0] }));
+    A.addItems([rect("an2"), rect("an3", [0.5, 0.5])]);
+    check(of("an1") === "1,0" && of("an2") === "0,1", `a new object starts at the bottom left, whatever anchor was picked before (${of("an1")} ${of("an2")})`);
+    check(of("an3") === "0.5,0.5", "a copy keeps the anchor it had");
+    check(!prefsOf(null).centerAnchorOnImport && prefsOf({ centerAnchorOnImport: true }).centerAnchorOnImport, "pictures start there too, unless a center anchor was asked for");
+    A.setState({ doc: was, selection: [] });
     const b = { minX: 0, minY: 0, maxX: 40, maxY: 20 };
     const tl: [number, number] = [0, 0];
     const free = resizeBy(b, 4, tl, { x: 60, y: 22 }, false);
