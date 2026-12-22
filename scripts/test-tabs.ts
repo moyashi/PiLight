@@ -153,8 +153,10 @@ check(tabState(t1)!.connected && tabState(t1)!.session === 101, "the connected o
 {
   const LB = '<LightBurnProject><CutSetting type="Cut"><index Value="0"/><name Value="C00"/></CutSetting><Shape Type="Rect" CutIndex="0" W="20" H="10" Cr="0"><XForm>1 0 0 1 50 50</XForm></Shape></LightBurnProject>';
   let suggested = "", saveTo: string | null = null, kept = "", asked = "", opened: string | string[] | null = "/Users/me/Designs/Sign.lbrn2", text = LB, connects = 0, waiting: string[] = [];
+  const sent: string[] = [];
   const invoke = async (cmd: string, args: Record<string, never> = {}) => {
     if (cmd === "connect") connects++;
+    if (cmd === "send_line") sent.push((args as { line: string }).line);
     if (cmd === "read_text_file") return text;
     if (cmd === "take_open_files") return waiting.splice(0);
     if (cmd === "plugin:dialog|save") return (suggested = (args as { options?: { defaultPath?: string } }).options?.defaultPath ?? ""), saveTo;
@@ -166,11 +168,27 @@ check(tabState(t1)!.connected && tabState(t1)!.session === 101, "the connected o
   };
   Object.assign(globalThis, { window: Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 1, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } } } }) });
   // the Move pane's Z buttons: + is always more room, by Reverse Z; only where Motorized Z is on and GRBL takes the jog
-  const { canJogZ, zLine, startLines } = await import("../src/lib/actions/laser");
+  const { canJogZ, zLine, startLines, unlockIfHomingFails, homingAlarm } = await import("../src/lib/actions/laser");
   // on connecting: unlock a locked laser, then home if it's set to (PiLight#62)
   const lines = (homeOnConnect: boolean, state?: string) => startLines({ homeOnConnect }, state).join(" ");
   check(lines(true, "Alarm") === "$X $H" && lines(true, "Idle") === "$X $H" && lines(true) === "$X $H", "a laser that homes is unlocked first, then homed");
   check(lines(false, "Alarm") === "$X" && lines(false, "Alarm:1") === "$X" && lines(false, "Idle") === "" && startLines(null, undefined).length === 0, "a locked laser that doesn't home is only unlocked; others get nothing");
+  // homing on connecting fails (ALARM:9): unlocked once, so the laser can still be used; otherwise nothing is sent
+  check(["ALARM:8 — x", "ALARM:9 — x", "ALARM:14 — x"].every(homingAlarm) && !["ALARM:1 — x", "ALARM:3 — x", "error:9 — x"].some(homingAlarm), "which alarms are homing's");
+  {
+    const was = getState(), say = (text: string) => setState((s) => ({ console: [...s.console, { dir: "error" as const, text }] }));
+    setState({ connected: true, session: 777 });
+    say("ALARM:9 — from before");
+    const before = getState().console.at(-1);
+    await unlockIfHomingFails(777, before, 2, 20);
+    check(sent.length === 0, "an alarm from before the homing isn't its failure");
+    setTimeout(() => say("ALARM:9 — Homing failed"), 5);
+    await unlockIfHomingFails(777, before, 2, 200);
+    check(sent.join() === "$X", `a failed homing on connecting is unlocked once (${sent.join()})`);
+    await unlockIfHomingFails(778, before, 2, 20);
+    check(sent.length === 1, "nothing goes to another connection");
+    setState({ connected: was.connected, session: was.session, console: was.console });
+  }
   const zm = { ...laser("z", "Z"), controller: "grbl", family: "", motion: "gantry", zAxis: true, zReverse: false } as Machine;
   check(zLine(zm, 1) === "$J=G91 G21 Z1.000 F600" && zLine(zm, -0.1) === "$J=G91 G21 Z-0.100 F600", "Z up and down");
   check(zLine({ ...zm, zReverse: true }, 1) === "$J=G91 G21 Z-1.000 F600", "Reverse Z turns the buttons round");

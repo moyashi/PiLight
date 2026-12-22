@@ -36,7 +36,7 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
     items.push({ kind: "vector", id: newId(), layerId: l.id, name: c.name, paths: [rectPath(c.x, c.y, spec.cell, spec.cell)], groupId: gid });
   }
   if (plan.labels.length) {
-    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, color: "#9aa3ad", ...(spec.source ? { laserSource: spec.source, frequencyKhz: spec.base.frequency } : {}),
+    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, airAssist: spec.air !== false, color: "#9aa3ad", ...(spec.source ? { laserSource: spec.source, frequencyKhz: spec.base.frequency } : {}),
       // the infrared source of a blue / infrared laser is the weak one: labels at 30 % may not show
       ...(spec.source === "ir" ? { powerMax: Math.max(80, spec.base.power) } : {}) });
     layers.push(lab);

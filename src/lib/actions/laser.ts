@@ -19,7 +19,7 @@ import { getState, packedPreview, holdTab, inTab, newSessionId, setState, tabLoc
 import { jobLost, jobStarted, jobStopping } from "../jobLog";
 import { sound } from "../eventSounds";
 import { onStart } from "../series";
-import type { Machine, Output } from "../types";
+import type { ConsoleMsg, Machine, Output } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
 import { frameEnd, frameModeOn, frameMoves, galvoRotaryLoop, galvoRotaryShapes, shapeMoves } from "../frame";
 import { isGrbl } from "../macros";
@@ -721,9 +721,32 @@ export const startLines = (m: Pick<Machine, "homeOnConnect"> | null, state: stri
 async function unlockAndHome() {
   const { session, machine, status } = getState();
   try {
-    for (const l of startLines(machine, status?.state)) await api.sendLine(session, l);
+    const lines = startLines(machine, status?.state);
+    const last = getState().console.at(-1);
+    for (const l of lines) await api.sendLine(session, l);
+    if (lines.includes("$H")) await unlockIfHomingFails(session, last);
   } catch (e) {
     toast(String(e), "error");
+  }
+}
+
+/** GRBL's homing alarms: 6 to 9, and grblHAL's / FluidNC's 14 (a switch still pressed when homing starts). */
+export const homingAlarm = (text: string) => /^ALARM:([6-9]|14)\b/.test(text);
+
+/** Homing on connecting didn't work: GRBL locks itself again, and the laser couldn't be moved at all (PiLight#62). Unlock
+ *  it once and say so. Only for the homing PiLight started; `last` is the Console's last line from before it. */
+export async function unlockIfHomingFails(session: number, last: ConsoleMsg | undefined, tick = 500, forMs = 90000) {
+  for (let waited = 0; waited < forMs; waited += tick) {
+    await new Promise((r) => setTimeout(r, tick));
+    const s = getState();
+    if (!s.connected || s.session !== session) return;
+    const said = s.console.slice(last ? s.console.indexOf(last) + 1 : 0);
+    if (!said.some((m) => m.dir === "error" && homingAlarm(m.text))) continue;
+    await new Promise((r) => setTimeout(r, tick * 2)); // it restarts itself after the alarm
+    if (!getState().connected || getState().session !== session) return;
+    await api.sendLine(session, "$X");
+    toast(t("The laser couldn't home, so PiLight unlocked it. The laser doesn't know where its head is, so check with Frame before you start. If it never homes, turn off Home when connected in Device Settings."), "error");
+    return;
   }
 }
 

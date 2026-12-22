@@ -564,6 +564,7 @@ looks best on your material. Then you copy that square's settings into a layer a
 3. Under **Across the columns**, do the same for a second setting. You can vary **Speed**, **Power**, **Line
    interval**, **Passes** and, on lasers that have it, **Frequency**.
 4. Under **Everything else**, choose **Line** or **Fill** and set the values that stay the same in every square.
+   Turn **Air assist** off if you engrave without it.
 5. Under **Layout**, set the **Square** size, the **Gap** between squares and the **Label height**.
 6. Leave **Engrave labels** on to burn the row and column values beside the grid.
 7. Choose where it goes under **Place it**: **Middle of the work area**, or **At position**, then set **X** and **Y**

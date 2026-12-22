@@ -269,6 +269,7 @@ export function MaterialTestDialog() {
             {!varied.has("passes") && <Num label={t("Passes")} value={b.passes} min={1} max={50} step={1} onChange={(v) => set({ base: { ...b, passes: Math.round(v) } })} />}
             {fields.has("frequency") && !varied.has("frequency") && <Num label={t("Frequency")} unit="kHz" value={b.frequency} min={khz.min ?? 1} max={khz.max} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
           </div>
+          <Toggle label={t("Air assist")} value={spec.air !== false} onChange={(air) => set({ air })} hint={t("Air for the whole test, labels included")} />
           <div className="mini-title">{t("Layout")}</div>
           <div className="grid3">
             <Num label={t("Square")} unit="mm" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />

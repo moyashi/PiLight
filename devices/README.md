@@ -36,6 +36,8 @@ same laser as before, for every power. Where the data came from:
   - Sculpfun V5, 150 mm lens: an owner's shared settings and confirmation (2026-12-20). Its mirror scale (about 91 %) and
     delays are theirs, rounded; what belongs to that one laser (field calibration, red dot) is left out. The 70 mm lens,
     powers and top speed are from Sculpfun's product page; that lens hasn't been tried.
+  - Longer Ray5 (10 W, USB): an owner ran all five steps of the laser test, 2026-12-22. The 20 W and ESP32 models are listed separately and
+    haven't been confirmed.
   - NEJE 3 Pro, Creality Falcon2 and the ComMarker Omni 1's 70 mm lens: confirmed by owners, 2026-12-20.
   - Mecpow X1: an owner ran both sources, the fan and Stop with PiLight (pull request 55). Another owner's shared settings
     (2026-12-20) are the same. The mirror scales come from one laser's factory settings; the top speed is from the product

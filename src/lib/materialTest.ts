@@ -31,6 +31,8 @@ export interface TestSpec {
   mode: LayerMode;
   /** which source burns it, on lasers with two (as `Layer.laserSource`); none = the laser's first */
   source?: string;
+  /** air assist, labels included; left out = on, as tests saved before it had a switch (PiLight#150) */
+  air?: boolean;
   /** settings for whatever isn't being varied */
   base: { speed: number; power: number; interval: number; passes: number; frequency: number };
   cell: number;
@@ -89,6 +91,7 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
     interval: s.base.interval,
     passes: s.base.passes,
     frequencyKhz: s.base.frequency,
+    airAssist: s.air !== false,
     ...(s.source ? { laserSource: s.source } : {}),
   };
   const pitch = s.cell + s.gap;
