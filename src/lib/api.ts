@@ -57,7 +57,7 @@ export const api = {
     invoke<{ items: { outward: Path[]; inward: Path[] }[]; hasInner: boolean }>("offset_items", { items, options }),
   pdfPageCount: (path: string) => invoke<number>("pdf_page_count", { path }),
   importVector: (path: string, page?: number) =>
-    invoke<{ groups: [string, Path[]][]; widthMm: number; heightMm: number; warnings: string[] }>("import_vector", { path, page }),
+    invoke<{ groups: [name: string, paths: Path[], color: string | null][]; widthMm: number; heightMm: number; warnings: string[] }>("import_vector", { path, page }),
   fitCurves: (paths: Path[], tolerance: number, cornerAngle = 50) => invoke<Path[]>("fit_curves", { paths, tolerance, cornerAngle }),
   /** Look Online…: PiLight's signed list of laser devices (device_index.rs); fetched only when asked */
   deviceIndexFetch: () => invoke<import("./pidev/online").OnlineIndex>("device_index_fetch"),

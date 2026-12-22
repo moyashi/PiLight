@@ -719,6 +719,7 @@
  "CO2 RF tubes: layers set a frequency within this range": "Tubi CO2 RF: i livelli impostano una frequenza in questo intervallo",
  "Code": "Codice",
  "Color": "Colore",
+ "Colors beyond {max} layers joined the closest one: {n}": "Colori oltre i {max} livelli, uniti al più simile: {n}",
  "Column spacing": "Distanza tra le colonne",
  "Column widths, left → right ({units}, blank = auto)": "Larghezza delle colonne, da sinistra → destra ({units}, vuoto = automatico)",
  "Columns": "Colonne",

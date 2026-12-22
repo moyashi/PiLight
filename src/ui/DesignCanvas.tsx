@@ -548,8 +548,11 @@ export function DesignCanvas() {
         } else {
           ctx.fillStyle = "#666"; ctx.fillRect(-w / 2, -h / 2, w, h);
         }
-        ctx.strokeStyle = color; ctx.lineWidth = 1;
-        ctx.strokeRect(-w / 2, -h / 2, w, h);
+        // its box only while it's selected: round every picture it's a distraction (the user, 2026-12-22)
+        if (sel.includes(it.id)) {
+          ctx.strokeStyle = color; ctx.lineWidth = 1;
+          ctx.strokeRect(-w / 2, -h / 2, w, h);
+        }
         ctx.restore();
       } else {
         trace(it);

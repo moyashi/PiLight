@@ -719,6 +719,7 @@
  "CO2 RF tubes: layers set a frequency within this range": "CO2 射频管：图层可在此范围内设置频率",
  "Code": "代码",
  "Color": "颜色",
+ "Colors beyond {max} layers joined the closest one: {n}": "超出 {max} 个图层的颜色已并入最接近的图层：{n}",
  "Column spacing": "列间距",
  "Column widths, left → right ({units}, blank = auto)": "列宽，左 → 右（{units}，留空 = 自动）",
  "Columns": "列数",

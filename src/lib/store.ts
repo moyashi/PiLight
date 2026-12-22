@@ -880,10 +880,10 @@ export function removeSubLayer(key: string) {
   );
 }
 
-export function addItems(items: Item[]) {
+export function addItems(items: Item[], layers = state.doc.layers) {
   // new items take the default anchor unless they bring their own (pasted copies, imported images)
   items = items.map((it) => (it.anchor ? it : { ...it, anchor: DEFAULT_ANCHOR }));
-  commit({ ...state.doc, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
+  commit({ ...state.doc, layers, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
 }
 
 /** Can this item be clicked, selected or moved? (not on a hidden or locked layer) */
@@ -966,12 +966,12 @@ export function cutLayerFor(kerfOffset: number, name: string): { id: string; lay
   return { id: nl.id, layers: [...layers, nl] };
 }
 
-export function toast(text: string, kind: "info" | "error" = "info") {
+export function toast(text: string, kind: "info" | "error" = "info", ms = kind === "error" ? 6000 : 3000) {
   setState({ toast: { text, kind } });
   const t = state.toast;
   setTimeout(() => {
     if (state.toast === t) setState({ toast: null });
-  }, kind === "error" ? 6000 : 3000);
+  }, ms);
 }
 
 export function log(m: ConsoleMsg) {

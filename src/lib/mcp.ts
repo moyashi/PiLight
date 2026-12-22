@@ -428,7 +428,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     const [dx, dy] = placeDelta(b, a);
     if (dx || dy) it = translate(it, dx, dy);
     addItems([it]);
-    return { id: it.id, box: boxOut(itemBox(it)), ...(r.skipped ? { skipped: `${r.skipped} text/image element(s) skipped` } : {}) };
+    return { id: it.id, box: boxOut(itemBox(it)), ...(r.skipped + r.pictures.length ? { skipped: `${r.skipped + r.pictures.length} text/image element(s) skipped` } : {}) };
   },
 
   add_picture: async (a) => {

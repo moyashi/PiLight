@@ -621,8 +621,8 @@ you used last and the first result already showing.
 Choose **File ▸ Import Image…** (**⌘I**, Ctrl+I), the {{file.import}} import button on the **File** toolbar, or drop files onto the
 window. You can pick several files at once. PiLight imports:
 
-- **SVG** drawings. Text and embedded pictures in an SVG are skipped; convert text to paths in the program that made
-  the file first. A drawing that fits the work area keeps its place; otherwise it's centered.
+- **SVG** drawings. Pictures inside the file come in too, on an Image layer; pictures it only links to are skipped. Text is
+  skipped as well: convert it to paths in the program that made the file first. A drawing that fits the work area keeps its place; otherwise it's centered.
   Each shape in the file is an object of its own, and they come in as one group. **Ungroup** it, or
   [enter the group](#groups), to select single shapes, put them on other layers and so on.
   Some files draw everything as one shape, with the openings as holes in it. **Ungroup** takes that apart too, into one
@@ -633,7 +633,14 @@ window. You can pick several files at once. PiLight imports:
 - **LightBurn projects** (**.lbrn**, **.lbrn2**): see below.
 - **Pictures**: PNG, JPG, BMP, GIF, TIFF and WebP.
 
-Drawings go on the layer you're working on. A file with several layers comes in grouped. If what you import is
+**Colors become layers.** Each color in an SVG, PDF, AI or DXF drawing goes on a layer of the same color, and everything in
+one color shares a layer, so you can set up each color on its own. A layer that already has the color is used; an empty
+layer you're working on takes the first new color and keeps its settings. A shape with an outline and a fill goes by its fill.
+One import makes 100 layers at most (past that, the least used colors join the closest
+layer, and PiLight tells you how many), white gets a color you can see, and shapes with no color go on the layer you're
+working on. New layers start with PiLight's usual settings, so check them before you run the job.
+
+A file with several layers or colors comes in grouped. If what you import is
 larger than the work area, PiLight warns you: scale it down, or check that the file was saved in the units you
 expected.
 

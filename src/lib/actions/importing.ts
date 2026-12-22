@@ -6,9 +6,11 @@ import { getPrefs } from "../prefs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { translate, unionBox } from "../geom";
-import { parseSvg, type SvgElement } from "../svg";
-import { addItems, getState, layerFor, newId, ownImageLayer, setState, toast } from "../store";
-import type { ImageItem, VectorItem } from "../types";
+import { parseSvg, pictureFrame, type SvgElement, type SvgPicture } from "../svg";
+import { layersForColors, MAX_LAYERS } from "../importColors";
+import { splitKey } from "../subLayers";
+import { addItems, getState, layerFor, makeLayer, newId, ownImageLayer, setState, toast } from "../store";
+import type { ImageItem, Item, VectorItem } from "../types";
 import { importLightBurn } from "./lightburn";
 import { openLaserBackup } from "./backup";
 
@@ -83,10 +85,13 @@ export async function importFile(path: string) {
     if (ext === "svg") {
       const text = await api.readText(path);
       const r = parseSvg(text);
-      if (!r.paths.length) return toast(t("No drawable shapes found in that SVG."), "error");
-      placeSvg(name, r.elements);
-      if (r.skipped) toast(t("Imported {name}. {skipped} text/image element(s) skipped — convert text to paths first.", { name: String(name), skipped: String(r.skipped) }));
-      else toast(r.elements.length > 1 ? t("Imported {name}: {n} shapes, grouped", { name, n: r.elements.length }) : t("Imported {name}", { name: String(name) }));
+      const pics = await svgPictures(name, r.pictures);
+      const n = r.elements.length + pics.length, skipped = r.skipped + r.pictures.length - pics.length;
+      if (!n) return toast(t("No drawable shapes found in that SVG."), "error");
+      const note = placeSvg(name, r.elements, pics);
+      const say = (text: string) => (note ? toast(`${text} · ${note}`, "info", NOTE_MS) : toast(text));
+      if (skipped) say(t("Imported {name}. {skipped} text/image element(s) skipped — convert text to paths first.", { name: String(name), skipped: String(skipped) }));
+      else say(n > 1 ? t("Imported {name}: {n} shapes, grouped", { name, n }) : t("Imported {name}", { name: String(name) }));
       return;
     }
     if (ext === "pdf" || ext === "ai") {
@@ -129,25 +134,61 @@ export async function pictureItem(name: string, b64: string, mime: string, layer
   return { item, px: info };
 }
 
-/** Add an SVG's elements: an object each, all in one group (the user, 2026-12-18), so one Ungroup, or Enter Group, gets
+/** The pictures inside an SVG as objects, where the drawing has them, all on one image layer. One that can't be read is left out. */
+async function svgPictures(name: string, pictures: SvgPicture[]): Promise<ImageItem[]> {
+  const out: ImageItem[] = [];
+  let layerId = "";
+  for (const p of pictures) {
+    const info = await api.importImage(p.b64).catch(() => null);
+    if (!info || !info.w || !info.h) continue;
+    await cacheImage(info.id, `data:${p.mime};base64,${p.b64}`);
+    layerId ||= getPrefs().imageOwnLayer ? ownImageLayer() : layerFor("image");
+    const { crop, rotation, flipY, ...box } = pictureFrame(p, info.w, info.h);
+    out.push({
+      kind: "image", id: newId(), layerId, name: p.name ? `${name} · ${p.name}` : name, imageId: info.id, ...box,
+      brightness: 0, contrast: 0, gamma: 1, invert: false,
+      ...(Math.abs(rotation) > 1e-6 ? { rotation } : {}), ...(flipY ? { flipY } : {}), ...(crop ? { mask: [{ closed: true, pts: crop }] } : {}),
+      ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
+    });
+  }
+  return out;
+}
+
+/** The layers for an imported drawing's colors, and the layer for a shape of one of them (none: the one being worked on). */
+function colorLayers(colors: (string | undefined)[]) {
+  const plain = colors.every(Boolean) ? "" : layerFor("line"); // may add a layer, so before the rest
+  const { doc, activeLayerId } = getState();
+  const has = new Set(doc.items.map((i) => i.layerId));
+  const r = layersForColors(doc.layers, colors, splitKey(activeLayerId)[0], (id) => !has.has(id), makeLayer);
+  return { layers: r.layers, merged: r.merged, layerOf: (c?: string) => (c ? r.layerOf(c) : plain) };
+}
+
+/** Said after an import that had more colors than it gets layers for; "" otherwise. */
+const mergedNote = (n: number) => (n ? t("Colors beyond {max} layers joined the closest one: {n}", { max: MAX_LAYERS, n }) : "");
+/** How long a message about it stays, ms (longer than usual: there's more to read). */
+const NOTE_MS = 8000;
+
+/** Add an SVG's elements and pictures: an object each, all in one group (the user, 2026-12-18), so one Ungroup, or Enter Group, gets
  *  to them. The file's own groups aren't kept: they'd be in the way of that. */
-export function placeSvg(name: string, elements: SvgElement[]) {
+export function placeSvg(name: string, elements: SvgElement[], pictures: ImageItem[] = []): string {
   const { w: bedW, h: bedH } = workArea(getState().machine);
-  const layerId = layerFor("line");
-  const group = elements.length > 1 ? { groupId: newId("g") } : {};
-  const items = elements.map((e): VectorItem => ({ kind: "vector", id: newId(), layerId, name: elements.length > 1 && e.name ? `${name} · ${e.name}` : name, paths: e.paths, ...group }));
+  const { layers, layerOf, merged } = colorLayers(elements.map((e) => e.color));
+  const group = elements.length + pictures.length > 1 ? { groupId: newId("g") } : {};
+  const items: Item[] = elements.map((e): VectorItem => ({ kind: "vector", id: newId(), layerId: layerOf(e.color), name: elements.length > 1 && e.name ? `${name} · ${e.name}` : name, paths: e.paths, ...group }));
+  items.push(...pictures.map((p) => ({ ...p, ...group })));
   const b = unionBox(items);
-  if (!b) return;
+  if (!b) return "";
   // keep SVG placement if it fits, otherwise center it
   const fits = b.minX >= 0 && b.minY >= 0 && b.maxX <= bedW && b.maxY <= bedH;
-  addItems(fits ? items : items.map((it) => translate(it, bedW / 2 - (b.minX + b.maxX) / 2, bedH / 2 - (b.minY + b.maxY) / 2)));
+  addItems(fits ? items : items.map((it) => translate(it, bedW / 2 - (b.minX + b.maxX) / 2, bedH / 2 - (b.minY + b.maxY) / 2)), layers);
+  return mergedNote(merged);
 }
 
 export type VectorImport = Awaited<ReturnType<typeof api.importVector>>;
 
 /**
  * Add imported vector artwork. Several parts (PDF pages) are laid out left to
- * right with a gap; the whole set is centered on the bed when it fits.
+ * right with a gap; the whole set is centered on the bed when it fits. Each color goes on a layer of its own.
  */
 export function placeVector(name: string, parts: { label: string; r: VectorImport }[]) {
   const m = getState().machine;
@@ -158,25 +199,30 @@ export function placeVector(name: string, parts: { label: string; r: VectorImpor
   let x = Math.max(0, (bedW - totalW) / 2);
   const y0 = Math.max(0, (bedH - totalH) / 2);
   const all: VectorItem[] = [];
+  const { layers, layerOf, merged } = colorLayers(parts.flatMap((p) => p.r.groups.map((g) => g[2] ?? undefined)));
+  // (a CAD layer or page is a group for each of its colors)
+  const names = (r: VectorImport) => new Set(r.groups.map((g) => g[0])).size;
   for (const { label, r } of parts) {
     const gid = r.groups.length > 1 || parts.length > 1 ? newId("g") : undefined;
-    for (const [group, paths] of r.groups) {
-      const parts2 = [name, label, r.groups.length > 1 ? group : ""].filter(Boolean);
-      const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("line"), name: parts2.join(" · "), paths, ...(gid ? { groupId: gid } : {}) };
+    for (const [group, paths, color] of r.groups) {
+      const parts2 = [name, label, names(r) > 1 ? group : ""].filter(Boolean);
+      const it: VectorItem = { kind: "vector", id: newId(), layerId: layerOf(color ?? undefined), name: parts2.join(" · "), paths, ...(gid ? { groupId: gid } : {}) };
       all.push(translate(it, x, y0) as VectorItem);
     }
     x += r.widthMm + gap;
   }
-  addItems(all);
+  addItems(all, layers);
+  const used = Math.max(names(parts[0].r), new Set(all.map((i) => i.layerId)).size);
   const big = totalW > bedW || totalH > bedH;
   const warnings = [...new Set(parts.flatMap((p) => p.r.warnings).filter((w) => !w.startsWith("Imported page")))];
   const notes = [
     parts.length > 1 ? t("{length} pages side by side, each grouped", { length: String(parts.length) }) : fmtSizeU(totalW, totalH, getState().units, getState().units === "in" ? 2 : 1),
-    parts.length === 1 && parts[0].r.groups.length > 1 ? t("{v} layers, grouped", { v: String(parts[0].r.groups.length) }) : "",
+    parts.length === 1 && used > 1 ? t("{v} layers, grouped", { v: String(used) }) : "",
+    mergedNote(merged),
     ...warnings,
     big ? t("It's larger than the work area — scale it down or check the units.") : "",
   ].filter(Boolean);
-  toast(t("Imported {name}: {v}", { name: String(name), v: String(notes.join(" · ")) }), big ? "error" : "info");
+  toast(t("Imported {name}: {v}", { name: String(name), v: String(notes.join(" · ")) }), big ? "error" : "info", merged ? NOTE_MS : undefined);
 }
 
 export async function importDialog() {
