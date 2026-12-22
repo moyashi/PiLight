@@ -1747,7 +1747,7 @@ export function DesignCanvas() {
       {!doc.items.length && (
         <div className="empty-hint">
           <b>{t("Start a design")}</b>
-          <span>{t("Draw with the tools on the left, or File → Import Artwork (SVG, DXF, PDF, AI, PNG, JPG…). You can also drop files here.")}</span>
+          <span>{t("Draw with the tools on the left, or File → Import Image (SVG, DXF, PDF, AI, PNG, JPG…). You can also drop files here.")}</span>
         </div>
       )}
     </div>

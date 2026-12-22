@@ -73,7 +73,7 @@ On Windows and Linux, **Preferences…** and **Device Settings…** are in the *
 | {{file.open}} Open Project… | ⌘O | Ctrl+O |
 | {{file.save}} Save Project | ⌘S | Ctrl+S |
 | Save Project As… | ⇧⌘S | Ctrl+Shift+S |
-| {{file.import}} Import Artwork… | ⌘I | Ctrl+I |
+| {{file.import}} Import Image… | ⌘I | Ctrl+I |
 | {{file.export}} Export G-Code File… | ⌘E | Ctrl+E |
 
 ## Edit

@@ -100,7 +100,7 @@ export async function showCanvasMenu(hit: Item | null) {
       { text: t("Paste"), accelerator: "CmdOrCtrl+V", enabled: pasteHasContent(), action: run("edit.paste"), ...ic("edit.paste") },
       { text: t("Select All"), action: run("edit.selectAll"), ...key("edit.selectAll"), ...ic("edit.selectAll") },
       SEP,
-      { text: t("Import Artwork…"), action: run("file.import"), ...key("file.import"), ...ic("file.import") },
+      { text: t("Import Image…"), action: run("file.import"), ...key("file.import"), ...ic("file.import") },
       { text: t("Insert from Art Library…"), action: run("tools.artLibrary"), ...key("tools.artLibrary"), ...ic("tools.artLibrary") },
       { text: t("QR Code / Barcode…"), action: run("tools.barcode"), ...key("tools.barcode"), ...ic("tools.barcode") },
       SEP,

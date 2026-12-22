@@ -22,7 +22,7 @@ bottom of the design area shows where the pointer is.
   on or off in **Preferences… ▸ Workspace ▸ Grid & snapping**. Hold Alt while dragging to skip snapping for that move.
 
 You can also drop files from your computer straight onto the window to import them (see
-[Importing artwork](#importing-artwork)).
+[Importing images](#importing-images)).
 
 ### Selecting, moving and resizing
 
@@ -616,9 +616,9 @@ that's past the object's end. With it on, only parts too big for any page go the
 **Arrange ▸ Nest Parts…** (**⌥⌘N**, Ctrl+Alt+N), also on an object's right-click menu, opens the same panel with the settings
 you used last and the first result already showing.
 
-## Importing artwork
+## Importing images
 
-Choose **File ▸ Import Artwork…** (**⌘I**, Ctrl+I), the {{file.import}} import button on the **File** toolbar, or drop files onto the
+Choose **File ▸ Import Image…** (**⌘I**, Ctrl+I), the {{file.import}} import button on the **File** toolbar, or drop files onto the
 window. You can pick several files at once. PiLight imports:
 
 - **SVG** drawings. Text and embedded pictures in an SVG are skipped; convert text to paths in the program that made
@@ -657,13 +657,13 @@ PiLight reads LightBurn project files (.lbrn and .lbrn2), so you can keep using 
 - **File ▸ Import LightBurn Project…** starts a new project from it, with its layers and their settings. If you already have a
   design open, the new project gets a tab of its own.
 - **File ▸ Open Project…** does the same.
-- **File ▸ Import Artwork…**, or dropping the file onto the window, adds its layers and objects to the design that's open.
+- **File ▸ Import Image…**, or dropping the file onto the window, adds its layers and objects to the design that's open.
 
 With the first two, the new project has the LightBurn project's name. It isn't a PiLight file yet, so **Save** asks where to
 keep it and suggests that name.
 
 A project with several pages (LightBurn 2.2) keeps them: each LightBurn page becomes a PiLight page with the same
-name, with the project's layers. **Import Artwork…** puts the first page on the page you're on and adds the others after it.
+name, with the project's layers. **Import Image…** puts the first page on the page you're on and adds the others after it.
 
 Each LightBurn layer becomes a PiLight layer with its settings (sub-layers too). LightBurn's tool layers, T1 and T2,
 become **Tool** layers, which the laser never runs. Shapes, pictures and groups keep
@@ -780,7 +780,7 @@ selection are grayed out. See [Layers](05-layers.md) for setting up layers.
 
 Right-click the design area for the commands that suit what's under the pointer.
 
-On an empty spot: **Paste**, **Select All**, **Import Artwork…**, **Insert from Art Library…**, **QR Code /
+On an empty spot: **Paste**, **Select All**, **Import Image…**, **Insert from Art Library…**, **QR Code /
 Barcode…**, **Zoom to Work Area** and **Zoom to Design**.
 
 On an object (right-clicking something that isn't selected selects it first):
@@ -843,7 +843,7 @@ your own.
 | **⌥T** (Alt+T) | Trace Image Simple |
 | **⌥⌘N** (Ctrl+Alt+N) | Nest Parts… |
 | **⇧⌘A** (Ctrl+Shift+A) | Art Library… |
-| **⌘I** (Ctrl+I) | Import Artwork… |
+| **⌘I** (Ctrl+I) | Import Image… |
 | **⌘=** / **⌘-** / **⌘0** (Ctrl+= / Ctrl+- / Ctrl+0) | Zoom in / out / to the work area |
 | **⇧⌘0** (Ctrl+Shift+0) | Zoom to Selection |
 

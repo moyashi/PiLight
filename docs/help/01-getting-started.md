@@ -117,7 +117,7 @@ take you straight to the right place, and a step shows a ✓ once it's done.
 2. **Millimeters or inches:** pick the units you want to work in. You can change this any time in Preferences.
 3. **Connect:** connect to your laser in the **Laser** panel. **Simulate my laser** runs your jobs in
    the Virtual Laser window instead, so you can try everything safely first.
-4. **A first design:** draw with the tools on the left, add text, or bring in a file. **Import artwork…** opens a
+4. **A first design:** draw with the tools on the left, add text, or bring in a file. **Import image…** opens a
    file (SVG, DXF, PDF or a photo); **Open my art library…** shows designs you've saved to reuse.
 5. **Dial in your material:** **Make a material test…** burns a labeled grid of squares at different speeds and
    powers, so you can find the best settings and save them to your material library.
@@ -180,7 +180,7 @@ Here is the whole journey once, with a simple square. Each step is explained in 
 1. **Pick and connect your laser.** In the **Laser** panel, choose your laser in the **Laser** list and click
    **Connect** (**⌘K** / Ctrl+K). The panel shows **Connected**, or the laser's state, when it's ready.
 2. **Draw something.** Press **R** for the {{shape.rect}} Rectangle tool and drag on the work area. Hold **Shift** while you drag
-   for a square. Or bring in a file with **File ▸ Import Artwork…** (**⌘I** / Ctrl+I), or drop a file onto the
+   for a square. Or bring in a file with **File ▸ Import Image…** (**⌘I** / Ctrl+I), or drop a file onto the
    window.
 3. **Set the laser settings.** In the **Layers** panel, the layer your square is on sets how it burns. Choose its
    type: **Cut** follows the outline to cut it out, **Line** follows it to mark it, **Fill** engraves the area inside. Then set its speed

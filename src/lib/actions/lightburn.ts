@@ -163,7 +163,7 @@ export async function openLightBurn(path: string) {
   }
 }
 
-/** File ▸ Import Artwork, or dropped on the window: the project's layers are added to the design's, its objects placed on them. */
+/** File ▸ Import Image, or dropped on the window: the project's layers are added to the design's, its objects placed on them. */
 export async function importLightBurn(path: string) {
   try {
     const { name, p } = await read(path);

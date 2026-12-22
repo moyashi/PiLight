@@ -183,7 +183,7 @@ export async function importDialog() {
   const r = await open({
     multiple: true,
     filters: [
-      { name: "Artwork", extensions: ["svg", "dxf", "pdf", "ai", "lbrn2", "lbrn", "png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"] },
+      { name: "Images", extensions: ["svg", "dxf", "pdf", "ai", "lbrn2", "lbrn", "png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp"] },
       { name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] },
     ],
   });

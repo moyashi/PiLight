@@ -328,7 +328,7 @@ export async function offerRecovery() {
 }
 
 /** File ▸ Import LightBurn Project… (the user, 2026-12-21): only LightBurn files, each a new project named after
- *  its file, in a tab as Open has it (2026-12-22). Import Artwork… adds one to the open design. */
+ *  its file, in a tab as Open has it (2026-12-22). Import Image… adds one to the open design. */
 export async function importLightBurnDialog() {
   const r = await open({ multiple: true, filters: [{ name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] }] });
   if (!r) return;

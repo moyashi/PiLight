@@ -36,7 +36,7 @@ const CMDS: Partial<Record<ToolbarId, Cmd[]>> = {
     { id: "file.new", title: t("New") },
     { id: "file.open", title: t("Open…") },
     { id: "file.save", title: t("Save") },
-    { id: "file.import", title: t("Import artwork…") },
+    { id: "file.import", title: t("Import image…") },
     { id: "file.export", title: t("Save machine code…") },
   ],
   edit: [

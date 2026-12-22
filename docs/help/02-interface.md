@@ -26,7 +26,7 @@ Every button has a tooltip: rest the pointer on it to see what it does and its k
 
 Out of the box there are two rows of toolbars:
 
-- **File:** {{file.new}} New, {{file.open}} Open…, {{file.save}} Save, {{file.import}} Import artwork… and
+- **File:** {{file.new}} New, {{file.open}} Open…, {{file.save}} Save, {{file.import}} Import image… and
   {{file.export}} Save machine code….
 - **Edit:** {{edit.undo}} Undo, {{edit.redo}} Redo, {{edit.cut}} Cut, {{edit.copy}} Copy, {{edit.paste}} Paste and
   {{edit.delete}} Delete.
@@ -97,7 +97,7 @@ lasers; see [Lasers](03-lasers.md) for ways to start a job from where the head i
 - **Right-click** an object for a menu of things you can do with it.
 
 When the work area is empty, it reminds you how to start: draw with the tools on the left, choose
-**File ▸ Import Artwork…**, or drop a file onto it.
+**File ▸ Import Image…**, or drop a file onto it.
 
 <!-- screenshot: the work area with a few shapes selected, the rulers, the origin dot and the X / Y readout -->
 
@@ -369,7 +369,7 @@ If the empty tab has a laser connected, that stays its laser, even when the proj
 
 Other ways in and out:
 
-- **File ▸ Import Artwork…** (**⌘I** / Ctrl+I) adds a drawing or picture to the open design: SVG, DXF, PDF, AI, PNG,
+- **File ▸ Import Image…** (**⌘I** / Ctrl+I) adds a drawing or picture to the open design: SVG, DXF, PDF, AI, PNG,
   JPG and more. You can also drop files onto the window.
 - **File ▸ Export G-Code File…** (**⌘E** / Ctrl+E) saves the job as a file of machine code, for lasers you load from a
   file or card.

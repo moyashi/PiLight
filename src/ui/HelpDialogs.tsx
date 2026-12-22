@@ -80,7 +80,7 @@ export function GettingStarted() {
           ), connected)}
           {step(4, t("A first design"), (
             <>{t("Draw with the tools on the left, add text (T), or import SVG, DXF, PDF or a photo.")}<div className="row">
-                <button className="btn small" onClick={() => { close(); importDialog(); }}>{t("Import artwork…")}</button>
+                <button className="btn small" onClick={() => { close(); importDialog(); }}>{t("Import image…")}</button>
                 <button className="btn small" onClick={() => { close(); setState({ artLibraryOpen: true }); }}>{t("Open my art library…")}</button>
               </div>
             </>
