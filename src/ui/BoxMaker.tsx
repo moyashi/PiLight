@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { DEFAULT_BOX, layoutPanels, makeBox, type BoxParams } from "../lib/boxMaker";
 import { commit, cutLayerFor, getState, newId, setState, toast, useStore } from "../lib/store";
 import type { Item, Path } from "../lib/types";
-import { Num, Segmented } from "./fields";
+import { Num, Segmented, useLengthUnit } from "./fields";
 import { fmtDimsU, fmtSizeU } from "../lib/units";
 import { CompartmentRow, TopView } from "./Compartments";
 
@@ -12,7 +12,7 @@ let remembered: BoxParams = DEFAULT_BOX;
 export function BoxMaker() {
   const open = useStore((s) => s.boxMakerOpen);
   const machine = useStore((s) => s.machine);
-  const units = useStore((s) => s.units);
+  const units = useLengthUnit("box.size");
   const [p, setP] = useState<BoxParams>(remembered);
   const up = (patch: Partial<BoxParams>) => setP((o) => (remembered = { ...o, ...patch }));
   const box = useMemo(() => makeBox(p), [p]);
@@ -64,14 +64,14 @@ export function BoxMaker() {
               onChange={(v) => up({ inside: v === "inside" })}
             />
             <div className="grid3">
-              <Num label={t("Length")} unit="mm" value={p.width} min={10} step={1} onChange={(width) => up({ width })} />
-              <Num label={t("Width")} unit="mm" value={p.depth} min={10} step={1} onChange={(depth) => up({ depth })} />
-              <Num label={t("Height")} unit="mm" value={p.height} min={10} step={1} onChange={(height) => up({ height })} />
+              <Num label={t("Length")} unit="mm" pick="box.size" value={p.width} min={10} step={1} onChange={(width) => up({ width })} />
+              <Num label={t("Width")} unit="mm" pick="box.size" value={p.depth} min={10} step={1} onChange={(depth) => up({ depth })} />
+              <Num label={t("Height")} unit="mm" pick="box.size" value={p.height} min={10} step={1} onChange={(height) => up({ height })} />
             </div>
             <div className="grid3">
-              <Num label={t("Thickness")} unit="mm" value={p.thickness} min={0.5} step={0.5} onChange={(thickness) => up({ thickness })} hint={t("Measure your sheet with calipers — it is rarely the nominal size")} />
-              <Num label={t("Finger width")} unit="mm" value={p.finger} min={2} step={1} onChange={(finger) => up({ finger })} hint={t("Target width; adjusted so every edge has an odd number of fingers")} />
-              <Num label={t("Kerf")} unit="mm" value={p.kerf} min={0} step={0.01} onChange={(kerf) => up({ kerf })} hint={t("Width of material the beam removes. Half of it is set as the Kerf offset of the box's Cut layer, so tabs are cut bigger and slots smaller, for a snug press fit")} />
+              <Num label={t("Thickness")} unit="mm" pick="box.thickness" value={p.thickness} min={0.5} step={0.5} onChange={(thickness) => up({ thickness })} hint={t("Measure your sheet with calipers — it is rarely the nominal size")} />
+              <Num label={t("Finger width")} unit="mm" pick="box.finger" value={p.finger} min={2} step={1} onChange={(finger) => up({ finger })} hint={t("Target width; adjusted so every edge has an odd number of fingers")} />
+              <Num label={t("Kerf")} unit="mm" pick="box.kerf" value={p.kerf} min={0} step={0.01} onChange={(kerf) => up({ kerf })} hint={t("Width of material the beam removes. Half of it is set as the Kerf offset of the box's Cut layer, so tabs are cut bigger and slots smaller, for a snug press fit")} />
             </div>
             <div className="grid3">
               <Num label={t("Dividers front→back")} value={p.dividersX} min={0} max={12} step={1} onChange={(v) => up({ dividersX: Math.round(v), colWidths: undefined })} hint={t("Walls running front to back — they split the length into columns. Tabs go into the floor and the front/back walls")} />
@@ -90,7 +90,7 @@ export function BoxMaker() {
               </>
             )}
             <div className="grid3">
-              <Num label={t("Part spacing")} unit="mm" value={p.spacing} min={0} step={1} onChange={(spacing) => up({ spacing })} />
+              <Num label={t("Part spacing")} unit="mm" pick="box.spacing" value={p.spacing} min={0} step={1} onChange={(spacing) => up({ spacing })} />
               <div className="lid-pick">
                 <span className="field-label">{t("Lid")}</span>
                 <Segmented<"none" | "fitted" | "sliding">

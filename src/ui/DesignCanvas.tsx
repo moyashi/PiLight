@@ -35,7 +35,8 @@ import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, path
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
 import { isIn, levelOf, pathTo, unitOf } from "../lib/groups";
-import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
+import { useLengthUnit } from "./fields";
+import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, setUnits, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
 import { asStyle, cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
@@ -133,6 +134,7 @@ export function DesignCanvas() {
   const bedSeen = useRef("");
   const guides = useRef<Guide[]>([]);
   const units = useStore((s) => s.units);
+  const radiusUnits = useLengthUnit("shape.radius"); // the radius shown at a corner being dragged
   const nodeSel = useStore((s) => s.nodeSel);
   const ghosts = useStore((s) => s.ghosts);
   const boolPreview = useStore((s) => s.boolPreview);
@@ -727,7 +729,7 @@ export function DesignCanvas() {
       ctx.fill(); ctx.stroke();
       ctx.lineWidth = 1;
       if (turning) {
-        const label = `R ${fmtLenU(turning.r, units, units === "in" ? 3 : 2)}`;
+        const label = `R ${fmtLenU(turning.r, radiusUnits, radiusUnits === "in" ? 3 : 2)}`;
         ctx.font = "12px system-ui, sans-serif";
         const w = ctx.measureText(label).width;
         ctx.fillStyle = col("--panel");
@@ -1373,7 +1375,7 @@ export function DesignCanvas() {
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? translate(it, dx, dy) : it)) });
     } else if (d.kind === "corner") {
       // in whole tenths of a mm (hundredths of an inch), finer with Alt
-      const step = (units === "in" ? 0.254 : 0.1) / (e.altKey ? 10 : 1);
+      const step = (radiusUnits === "in" ? 0.254 : 0.1) / (e.altKey ? 10 : 1);
       // on a wide corner a little movement is a lot of radius: Alt also slows the handle down
       const slow = e.altKey ? 0.1 : 1;
       d.at = { x: d.at.x + (p.x - d.last.x) * slow, y: d.at.y + (p.y - d.last.y) * slow };
@@ -1729,6 +1731,7 @@ export function DesignCanvas() {
       {!packed && <ImageBadge view={view} />}
       <div className="canvas-foot">
       <PagesBar />
+      <button className="canvas-units" title={t("Switch mm / inches")} onClick={() => setUnits(units === "mm" ? "in" : "mm")}>{units}</button>
       <div className="canvas-hud">
         {cursor ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((cursor.x / 25.4).toFixed(3)), v2: String((upY(cursor.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(cursor.x.toFixed(1)), v2: String(upY(cursor.y).toFixed(1)) })) : "—"}
 
