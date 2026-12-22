@@ -58,6 +58,37 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.33.0
+
+- **LightBurn pages:** a LightBurn 2.2 project with several pages now opens with the same pages in PiLight.
+  **File ▸ Import LightBurn Project…** adds one to the design you have open, and arrows beside the page's name go
+  from page to page.
+- **Red dot on gantry lasers:** enter where the red dot or crosshair sits in **Laser Settings**, or let the new
+  **Calibrate** tab measure it, then frame with the dot.
+- **Plasma and blade cutters (first version):** plasma cutters on GRBL boards, and vinyl cutters and drag knives. PiLight
+  saves a file for the cutter: G-code for plasma, HPGL or G-code for blades. Plasma cutters are pragamichele's work. Thank you!
+- **Cove corners:** a shape's corners can be round or cove. Drag a corner's dot to round that corner, or Shift-drag it for a cove.
+- **Save and close:** closing a tab or quitting with unsaved work now offers to save first.
+- **A fine 1 mm grid** appears when you zoom in (1/16 in with inches).
+- **The mouse wheel zooms by itself,** and a trackpad still pans. **Preferences ▸ Mouse wheel** changes it.
+- **Sounds** when a laser connects, or a job starts, ends or stops. They're off until you turn them on in **Preferences ▸ Sounds**.
+- **Text:** a new text starts with the font and settings of the last one, and clicking a text with the Text tool types into it.
+  Script fonts such as Zapfino are no longer cut off at the edges.
+- **Find my Laser finds Ruida lasers on USB,** and a laser it can't find can be set up from your LightBurn file.
+- **Pictures stay on their layer** when you click another layer. To move one, right-click it and choose **Move to Layer**.
+- **Shortcuts follow your keyboard's layout,** such as AZERTY.
+- **Working lasers:** the AlgoLaser DIY Kit, Creality Falcon2 Pro 60 W, FoxAlien LE-4040, Longer B1, and xTool F1 and F1 Ultra are
+  marked as working, and the BWM 60F is new in the list.
+- **Also:** the simulator shows a galvo laser's rotary, and the laser head is drawn over the design when a job starts from the
+  current position. The ComMarker B4 no longer has X and Y swapped when you calibrate its scale. An xTool D1 job on USB ends when the laser is really done.
+  On Linux, the .deb lets you use USB galvo lasers without extra setup. PiLight says what to do when a Ruida on Windows shows no
+  port, or a galvo card isn't supported yet. The work area's color now comes from the theme.
+
+Thanks to VileDog, whose suggestions led to the fine grid and Save and close.
+
+Not tried on a real machine yet: plasma and blade cutters, measuring the red dot, finding a Ruida on USB, the ComMarker B4 and
+xTool D1 fixes, and the Linux galvo setup. Stay at the machine, and start with a small job at low power.
+
 ### 0.32.1
 
 - **Tearing off the panels no longer freezes PiLight on Windows.** On Windows the panels' window now has the usual window
