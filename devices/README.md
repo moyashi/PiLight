@@ -103,9 +103,12 @@ same laser as before, for every power. Where the data came from:
 - Left out:
   - EZCAD3 cards (Thunder Aurora 8 PRO);
   - lasers whose card couldn't be found (WorldStarTech MOPA, AtomStack P2, ComMarker Titan 2).
-- The Omni X is BSL (the user, 2026-12-05). It's a fixed-power UV, 20–100 kHz (the highest on ComMarker's settings
-  sheets; 40 before 2026-12-22, the Omni 1's), frame 3000 / jumps 4000 mm/s, with the
-  Omni 1's lenses (150 mm reaches 165, 70 mm reaches 80).
+- The Omni X is BSL (the user, 2026-12-05). It's a fixed-power UV, 20–200 kHz, pulse 1–50 ns, galvo 2 is X,
+  frame and jumps 4000 mm/s, top speed 7000, delays 0 / 100 / 50 / 80 µs and jumps 200–400 µs over 10 mm: ComMarker's
+  manual (PiLight#142, 2026-12-22; its pictures are of the Omni XE). Before, 40 kHz, frame 3000 and galvo 1 is X, which
+  mirrored an owner's text. The delays are PiLight's defaults, so they aren't in the file. PiLight doesn't send the
+  pulse width to a UV source on a BSL card: how it's sent hasn't been recorded. Lenses as the Omni 1's (150 mm reaches
+  165, 70 mm reaches 80).
 - Lens sizes are not all confirmed. Field calibration (Device Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 

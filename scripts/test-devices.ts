@@ -237,6 +237,16 @@ for (const c of LASER_CATALOG) for (const model of c.models) for (const w of mod
   ok((n.match(new RegExp(`(^|[^\\d.])${w} ?W\\b`, "gi")) ?? []).length === 1, `${n}: says ${w} W once`);
 }
 ok(twoPowers.every((n) => (n.match(/\d ?W\b/g) ?? []).length === 1 && !/\([^)]*$/.test(n)), `one power, no cut-off bracket: ${twoPowers.join(", ")}`);
+// the Omni X as ComMarker's manual sets it up (PiLight#142)
+const omniX = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model === "Omni X (70 mm lens)")!, 6)!;
+{
+  const g = omniX.galvo!;
+  const got = [g.galvo2IsX, g.minFreqKhz, g.maxFreqKhz, g.frameSpeed, g.jumpSpeed, g.maxSpeed, g.laserOnDelay, g.laserOffDelay, g.endDelay, g.polygonDelay, g.minJumpDelay, g.maxJumpDelay, g.jumpDistanceLimit].join();
+  const want = "true,20,200,4000,4000,7000,0,100,50,80,200,400,10";
+  if (got !== want) { console.error(`Omni X: ${got}, not ${want}`); process.exit(1); }
+  const q = layerFieldsFor(omniX).range("qPulse");
+  if (q.min !== 1 || q.max !== 50) { console.error(`Omni X pulse: ${q.min}–${q.max}`); process.exit(1); }
+}
 const diode = fromCatalog(profiles, "Ortur", LASER_CATALOG.find((c) => c.maker === "Ortur")!.models.find((x) => x.model === "Aufero 2 S2")!, 10)!;
 ok(heldToRanges([makeLayer(0, { frequencyKhz: 99999 })], diode).held.length === 0, "fields a laser doesn't show aren't touched");
 
