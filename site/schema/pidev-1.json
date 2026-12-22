@@ -43,7 +43,8 @@
             "rotary": { "type": "boolean" },
             "airAssist": { "type": "boolean" },
             "camera": { "type": "boolean" },
-            "autoFocus": { "type": "boolean" }
+            "autoFocus": { "type": "boolean" },
+            "calibration": { "type": "boolean", "description": "false: the laser corrects its own lens, size and position, so PiLight offers no calibration. Left out: as the driver says (xTool: false, others: true)" }
           }
         }
       }
