@@ -21,7 +21,7 @@ const inkOf = (m: TextMetrics): Ink => ({ left: m.actualBoundingBoxLeft, right: 
 
 /** One glyph per character, each in its own frame (pen at 0,0, baseline y = 0), with kerned advances. */
 async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
-  const pxPerMm = Math.max(8, Math.min(40, 1200 / spec.size));
+  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
   const fontPx = spec.size * pxPerMm;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
   const c = document.createElement("canvas");
@@ -60,7 +60,7 @@ async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
       gx.textBaseline = "alphabetic";
       gx.fillText(ch, room.x, room.y + above);
       const raw = await api.tracePng(gc.toDataURL("image/png"), -room.x / pxPerMm, -(room.y + above) / pxPerMm, gc.width / pxPerMm, gc.height / pxPerMm, 0.5);
-      const paths = await api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
+      const paths = await api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
       g = { advance: 0, paths };
       glyphCache.set(key, g);
     }
@@ -73,7 +73,7 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
   // variable text renders with this job's values
   spec = { ...spec, content: expand(spec.content, getState().doc.vars ?? defaultVars()) };
   if (spec.onPath) return layoutOnPath(await glyphsFor(spec), spec.onPath);
-  const pxPerMm = Math.max(8, Math.min(40, 1200 / spec.size));
+  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
   const fontPx = spec.size * pxPerMm;
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d")!;
@@ -116,7 +116,7 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
   const wMm = c.width / pxPerMm, hMm = c.height / pxPerMm;
   const raw = await api.tracePng(data, x - room.x / pxPerMm, y - room.y / pxPerMm, wMm, hMm, 0.5);
   // smooth the pixel outline into real curves (half a render pixel of tolerance)
-  return api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
+  return api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
 }
 
 /**
@@ -129,7 +129,7 @@ export async function textToPaths(spec: TextSpec, x: number, y: number) {
 export const columnsRightToLeft = (content: string) => /[\u1100-\u11ff\u3040-\u30ff\u3100-\u312f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/.test(content);
 
 async function verticalPaths(spec: TextSpec, x: number, y: number) {
-  const pxPerMm = Math.max(8, Math.min(40, 1200 / spec.size));
+  const pxPerMm = Math.max(8, Math.min(150, 450 / spec.size));
   const fontPx = spec.size * pxPerMm;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
   const cols = spec.content.split("\n").map((l) => Array.from(l));
@@ -165,7 +165,7 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
   ctx.textBaseline = "top";
   for (const a of at) ctx.fillText(a.ch, room.x + a.x, room.y + a.y);
   const raw = await api.tracePng(c.toDataURL("image/png"), x - room.x / pxPerMm, y - room.y / pxPerMm, c.width / pxPerMm, c.height / pxPerMm, 0.5);
-  return api.fitCurves(raw, Math.max(0.01, 0.5 / pxPerMm), 45).catch(() => raw);
+  return api.fitCurves(raw, Math.max(0.0005, 1.5 / pxPerMm), 45).catch(() => raw);
 }
 
 /** How a new text looks: as the last text that was changed or picked to type in (the user, 2026-12-21, #122), kept

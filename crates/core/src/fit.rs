@@ -309,7 +309,7 @@ pub fn fit_polyline(pts: &[Pt], closed: bool, o: FitOptions) -> Option<(Vec<Curv
     }
     let d = densify(&ring, tol * 2.0);
     let mut dd: Vec<Pt> = if closed { d[..d.len() - 1].to_vec() } else { d.clone() };
-    let window = (tol * 6.0).max(0.25);
+    let window = (tol * 6.0).max(0.01);
     let mut cs = corners(&dd, closed, window, o.corner_angle);
     if !closed {
         cs.retain(|&i| i != 0 && i != dd.len() - 1);
@@ -442,7 +442,7 @@ pub fn fit_paths(paths: &[Path], o: FitOptions) -> Vec<Path> {
             match fit_polyline(&src.pts, p.closed, o) {
                 Some((nodes, closed)) => {
                     let curved = nodes.iter().any(|n| n.cin.is_some() || n.out.is_some());
-                    let pts = flatten_nodes(&nodes, closed, 0.02);
+                    let pts = flatten_nodes(&nodes, closed, (o.tolerance * 0.5).min(0.02));
                     Path { pts, closed, nodes: curved.then_some(nodes) }
                 }
                 None => p.clone(),
