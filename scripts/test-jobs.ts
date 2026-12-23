@@ -341,6 +341,19 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   check(!getState().doc.layers.some((l) => l.guide), "the design itself isn't marked");
   setState({ doc: plain });
 
+  // the Material Test's cut: on the last layer, its margin round everything
+  {
+    const { buildTest } = await import("../src/lib/actions/materialTest");
+    const M = await import("../src/lib/materialTest");
+    const { unionBox } = await import("../src/lib/geom");
+    const spec = { name: "Ply", rows: M.defaultAxis("speed", false), cols: M.defaultAxis("power", false), mode: "fill" as const, base: { speed: 100, power: 50, interval: 0.1, passes: 1, frequency: 30 }, cell: 10, gap: 4, x: 30, y: 30, labels: false, labelSize: 3 };
+    const plain = await buildTest(spec, 0), cut = await buildTest({ ...spec, cut: { on: true, margin: 5, set: { speed: 6, passes: 3, powerMax: 90 } } }, 0);
+    const a = unionBox(plain.items)!, b = unionBox(cut.items)!, l = cut.layers.at(-1)!;
+    check(cut.layers.length === plain.layers.length + 1 && cut.items.at(-1)!.layerId === l.id && l.mode === "line" && l.cut && l.speed === 6 && l.passes === 3 && l.powerMax === 90, "the test's cut is a Cut layer of its own, last");
+    check([a.minX - b.minX, a.minY - b.minY, b.maxX - a.maxX, b.maxY - a.maxY].every((d) => Math.abs(d - 5) < 1e-9), "its margin all round");
+    check((await buildTest({ ...spec, cut: { on: false, margin: 5, set: {} } }, 0)).layers.length === plain.layers.length, "none when it's off");
+  }
+
   // the outline frame: galvo lasers only, each shape by itself
   {
     const F = await import("../src/lib/frame");

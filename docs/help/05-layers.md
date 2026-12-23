@@ -567,10 +567,13 @@ looks best on your material. Then you copy that square's settings into a layer a
    Turn **Air assist** off if you engrave without it.
 5. Under **Layout**, set the **Square** size, the **Gap** between squares and the **Label height**.
 6. Leave **Engrave labels** on to burn the row and column values beside the grid.
-7. Choose where it goes under **Place it**: **Middle of the work area**, or **At position**, then set **X** and **Y**
-   for the test's lower-left corner (labels included). Like the rulers, they count from the lower-left corner of the
+7. To get the test as a card you can keep, turn on **Cut it out**. After the squares and labels, the laser cuts round the
+   whole test. Set the **Margin** and the cut's own **Speed**, **Power** and **Passes**, or pick a Cut setting from your
+   Material Library under **Material**. Use settings you know go through this material.
+8. Choose where it goes under **Place it**: **Middle of the work area**, or **At position**, then set **X** and **Y**
+   for the test's lower-left corner (labels and cut included). Like the rulers, they count from the lower-left corner of the
    work area, Y going up. The dialog warns you if the test would run off the work area.
-8. Click **Frame** to see where it will burn, then **Start**.
+9. Click **Frame** to see where it will burn, then **Start**.
 
 The picture on the left shows the test as you set it up, with each square shaded by how much its settings put into
 the material: darker for slower, stronger or more passes. It's a guide only; your material decides the real result.
@@ -582,7 +585,7 @@ up afterwards. While the dialog is open the test is shown on a page of its own; 
 
 To move or change the test before burning it, click **Add to Project** instead. The test is then added to your
 design: each square on its own layer, named with its values (for example "Material test: S100 · P50%"), and the
-labels on a layer of their own ("Material test labels").
+labels on a layer of their own ("Material test labels"). The cut, if there is one, is on the last layer.
 
 A sensible first test on a diode or CO2 laser is the one the dialog starts with: speed down the rows (50 to
 400 mm/s) and power across the columns (20 to 100%), five of each, on a Fill. Galvo lasers start with their own
@@ -593,7 +596,8 @@ save them to the library (see [Saving a layer's settings](#saving-a-layers-setti
 
 ### Test presets
 
-Give a test a **Name** and click **Save as Preset** to keep its settings for this laser. Pick it again from
+Give a test a **Name** and click **Save as Preset** to keep its settings for this laser, the
+cut included. Pick it again from
 **Preset** next time. Change a preset and click **Update Preset**, or click **Delete Preset** (and **Really
 Delete?**) to remove it.
 

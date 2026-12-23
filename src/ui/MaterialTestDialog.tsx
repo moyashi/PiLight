@@ -7,9 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { getState, setState, switchPage, toast, useStore } from "../lib/store";
 import { patchMachine } from "../lib/machineSettings";
 import { addTestToProject, closeTestPage, frameJob, openTestPage, showTest, startJob, stopLaser, type TestPageRef, type TestPlace } from "../lib/actions";
-import { axisValues, defaultAxis, fmtValue, labelWidth, PARAM_INFO, planTest, testName, testShades, withPreset, type Axis, type TestParam, type TestSpec } from "../lib/materialTest";
+import { axisValues, defaultAxis, fmtValue, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
 import { fmtTime } from "./LaserPanel";
-import type { LayerMode } from "../lib/types";
+import type { Layer, LayerMode } from "../lib/types";
+import { entryLabel, libraryType, settingsToApply, suitsLaser } from "../lib/library";
 import { Num, PopSelect, Segmented, Select, Toggle, useSpeedUnit } from "./fields";
 import { fmtLenU, fmtSizeU } from "../lib/units";
 import { workArea } from "../lib/workArea";
@@ -77,7 +78,8 @@ function TestPreview({ spec, plan }: { spec: TestSpec; plan: ReturnType<typeof p
   const lab = plan.labels.length > 0;
   const x0 = spec.x - (lab ? labelWidth("000.00", h) + h : 0), y0 = spec.y - (lab ? h * 3.8 : 0);
   const x1 = spec.x + plan.width + (lab ? Math.max(0, labelWidth("0000", h) - spec.cell) : 0), y1 = spec.y + plan.height;
-  const pad = Math.max(spec.gap, spec.cell * 0.4, 2);
+  const cut = spec.cut?.on ? spec.cut.margin : null;
+  const pad = Math.max(spec.gap, spec.cell * 0.4, 2) + (cut ?? 0);
   const grey = (d: number) => { const v = Math.round(246 - d * 222); return `rgb(${v},${v - 1},${v - 3})`; };
   const line = spec.mode === "line";
   return (
@@ -91,8 +93,51 @@ function TestPreview({ spec, plan }: { spec: TestSpec; plan: ReturnType<typeof p
         {plan.labels.map((l, i) => (
           <text key={i} x={l.x} y={l.y + h * 0.82} fontSize={h} fontWeight={700} fontFamily="Helvetica, Arial, sans-serif" fill="#3a3a3a">{l.text}</text>
         ))}
+        {cut !== null && <rect x={x0 - cut} y={y0 - cut} width={x1 - x0 + 2 * cut} height={y1 - y0 + 2 * cut} fill="none" stroke="#ff2d95" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
       </svg>
     </div>
+  );
+}
+
+/** The cut round the test: its margin and layer settings, by hand or from a Cut in the material library. */
+function CutOut({ cut, source, sources, onChange }: { cut: TestCut; source: string; sources: [string, string][] | null; onChange: (c: TestCut) => void }) {
+  const machine = useStore((s) => s.machine);
+  const units = useStore((s) => s.units);
+  const entries = useStore((s) => s.library.entries);
+  const { has, range } = layerFieldsFor(machine);
+  const speed = range("speed"), power = range("power"), freq = range("frequency");
+  const cuts = entries.filter((e) => libraryType(e) === "cut" && suitsLaser(e, machine));
+  const v = cut.set;
+  // changed by hand, they're no longer the library's
+  const up = (p: Partial<Layer>) => onChange({ ...cut, set: { ...v, ...p, material: undefined } });
+  return (
+    <>
+      {cuts.length > 0 && (
+        <PopSelect
+          label={t("Material")}
+          value={cuts.some((e) => e.id === v.material?.entryId) ? v.material!.entryId : ""}
+          placeholder={t("Choose from the Material Library…")}
+          options={cuts.map((e) => ({ value: e.id, label: entryLabel(e, units) }))}
+          onChange={(id) => {
+            const e = cuts.find((x) => x.id === id);
+            if (e) onChange({ ...cut, set: { ...settingsToApply(e.settings), kerfOffset: e.settings.kerfOffset ?? 0, material: { entryId: e.id, label: entryLabel(e) } } });
+          }}
+        />
+      )}
+      {sources && (
+        <div className="grid-row">
+          <Select<string> label={t("Laser source")} value={sources.some(([k]) => k === v.laserSource) ? v.laserSource! : source} options={sources} onChange={(laserSource) => up({ laserSource })} hint={t("Which of the laser's two sources cuts the test out")} />
+        </div>
+      )}
+      <div className="grid3">
+        <Num label={t("Margin")} unit="mm" value={cut.margin} min={0.5} step={1} onChange={(margin) => onChange({ ...cut, margin })} hint={t("Space between the test and the cut")} />
+        <Num label={t("Speed")} unit="mm/s" value={v.speed ?? 10} min={Math.max(0.1, speed.min ?? 0)} max={speed.max} step={speed.step ?? 1} onChange={(x) => up({ speed: x })} />
+        {has("power") && <Num label={t("Power")} unit="%" value={v.powerMax ?? 80} min={power.min ?? 0} max={power.max ?? 100} step={power.step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
+        <Num label={t("Passes")} value={v.passes ?? 1} min={1} max={100} step={1} onChange={(x) => up({ passes: Math.round(x) })} />
+        {has("frequency") && <Num label={t("Frequency")} unit="kHz" value={v.frequencyKhz ?? 30} min={freq.min ?? 1} max={freq.max} step={freq.step ?? 5} onChange={(frequencyKhz) => up({ frequencyKhz })} />}
+      </div>
+      <Toggle label={t("Air assist")} value={v.airAssist !== false} onChange={(airAssist) => up({ airAssist })} hint={t("Air for the cut, whatever the test itself uses")} />
+    </>
   );
 }
 
@@ -198,7 +243,7 @@ export function MaterialTestDialog() {
           <div className="test-facts">
             <div><em>{t("Squares")}</em><b>{plan.cells.length}</b></div>
             <div><em>{t("Estimated time")}</em><b className={timeNow === undefined ? "stale" : undefined}>{timeS !== undefined ? fmtTime(timeS) : "…"}</b></div>
-            <div><em>{t("Size")}</em><b>{fmtSizeU(spec.labels ? plan.fullWidth : plan.width, spec.labels ? plan.fullHeight : plan.height, units, units === "in" ? 2 : 0)}</b></div>
+            <div><em>{t("Size")}</em><b>{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}</b></div>
           </div>
           <div className="muted-text test-note">{t("Shading is a guide from each square's settings, darker for more energy. Your material decides the real result.")}</div>
           <div className="mini-title">{t("Place it")}</div>
@@ -231,7 +276,7 @@ export function MaterialTestDialog() {
                   onChange={(v) => {
                     const p = presets.find((x) => testName(x) === v);
                     setConfirmDelete(false);
-                    if (p) set({ ...p, x: spec.x, y: spec.y });
+                    if (p) set(fromPreset(p, spec));
                   }}
                 />
               </div>
@@ -277,9 +322,13 @@ export function MaterialTestDialog() {
             <Num label={t("Label height")} unit="mm" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
           </div>
           <Toggle label={t("Engrave labels")} value={spec.labels} onChange={(labels) => set({ labels })} hint={t("The row and column values, burned with the test")} />
+          <Toggle label={t("Cut it out")} value={!!spec.cut?.on} onChange={(on) => set({ cut: { ...(spec.cut ?? freshCut(galvo)), on } })} hint={t("Cut round the whole test when it's done, labels included, so you can keep it as a card")} />
+          {spec.cut?.on && <CutOut cut={spec.cut} source={spec.source ?? sources?.[0][0] ?? ""} sources={sources} onChange={(cut) => set({ cut })} />}
           {/* the same box either way, two lines tall, so the dialog (centered) doesn't move when the warning comes and goes */}
           <div className={`test-size ${fits ? "muted-text" : "warning"}`}>
-            {spec.labels
+            {spec.cut?.on
+              ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("cut out (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
+              : spec.labels
               ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("with labels (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
               : <>{t("Test")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)}</>}
             {fits ? (place.at === "position" ? t(", its lower-left corner at X {x}, Y {y}", { x: String(fmtLenU(place.x, units, units === "in" ? 2 : 0)), y: String(fmtLenU(place.y, units, units === "in" ? 2 : 0)) }) : t(", in the middle of the work area")) : runsOff ? (" " + t("— at this position it runs off the work area ({w}); move it down or left", { w: String(fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)) })) : machine ? (" " + t("— bigger than the work area ({w}); use fewer or smaller squares{v}", { w: String(fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)), v: String(spec.labels ? (" " + t("or smaller labels")) : "") })) : ""}.

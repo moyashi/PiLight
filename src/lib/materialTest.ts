@@ -2,6 +2,7 @@
 // columns; every cell gets its own layer so it burns with its own values.
 // Pure functions only, so they can be tested in node.
 import { t as tr } from "./i18n";
+import { modePatch } from "./layerMode";
 import type { Layer, LayerMode } from "./types";
 import { fmtSpeed, type SpeedUnit } from "./units";
 
@@ -43,7 +44,27 @@ export interface TestSpec {
   labels: boolean;
   /** label text height, mm */
   labelSize: number;
+  /** a cut round the whole test, labels included, run last so the test comes out as a card (the user, 2026-12-23) */
+  cut?: TestCut;
 }
+
+export interface TestCut {
+  on: boolean;
+  /** from the outermost square or label to the cut, mm */
+  margin: number;
+  /** the cut layer's settings, `material` too when they came from the material library */
+  set: Partial<Layer>;
+}
+
+/** What cutting out starts with: a new Cut layer's settings, or on a galvo laser a faster cut in more passes. */
+export const freshCut = (galvo: boolean): TestCut => ({ on: false, margin: galvo ? 3 : 5, set: galvo ? { speed: 200, powerMax: 80, passes: 10, airAssist: true } : { speed: 10, powerMax: 80, passes: 1, airAssist: true } });
+
+/** The cut layer's settings, with the test's own laser source unless the cut has one. */
+export const cutLayerSettings = (s: TestSpec): Partial<Layer> => ({ ...(s.source ? { laserSource: s.source } : {}), ...s.cut?.set, ...modePatch("cut") });
+
+/** A saved test as the dialog's settings: what an older or plainer preset doesn't say goes back to its default,
+ *  rather than staying as the last test had it. */
+export const fromPreset = (p: TestSpec, at: { x: number; y: number }): TestSpec => ({ ...p, air: p.air, source: p.source, cut: p.cut, x: at.x, y: at.y });
 
 /** Evenly spaced values from `from` to `to`: whole numbers for everything but the line interval (the user,
  *  2026-12-15: "137.5 mm/s" was more than a test card needs), at least 1 for speed and passes. */
@@ -80,7 +101,7 @@ export interface LabelPlan {
 }
 
 /** `width` / `height`: the squares; `fullWidth` / `fullHeight`: everything that burns, labels included (their widths
- *  estimated a little over, so a test that "fits" does). */
+ *  estimated a little over, so a test that "fits" does) and the cut round it. */
 export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan[]; labels: LabelPlan[]; width: number; height: number; fullWidth: number; fullHeight: number } {
   const rv = axisValues(s.rows), cv = axisValues(s.cols);
   const ri = PARAM_INFO[s.rows.param], ci = PARAM_INFO[s.cols.param];
@@ -129,7 +150,8 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
     x0 = Math.min(x0, l.x); y0 = Math.min(y0, l.y);
     x1 = Math.max(x1, l.x + labelWidth(l.text, s.labelSize)); y1 = Math.max(y1, l.y + s.labelSize);
   }
-  return { cells, labels, width, height, fullWidth: x1 - x0, fullHeight: y1 - y0 };
+  const m = s.cut?.on ? s.cut.margin : 0;
+  return { cells, labels, width, height, fullWidth: x1 - x0 + 2 * m, fullHeight: y1 - y0 + 2 * m };
 }
 
 /** A label's width in mm, a little over Helvetica Bold's (about 0.6 of the height per character on average), so

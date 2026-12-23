@@ -32,7 +32,7 @@ import { parseLbdev } from "../src/lib/lbdev";
 import { parseLbrn } from "../src/lib/lbrn";
 import { expandSubLayers, findLayer, fullName, moveSub, pictureOutline } from "../src/lib/subLayers";
 import { DEFAULT_SETTINGS, normalizeEntry } from "../src/lib/library";
-import { PARAM_INFO, defaultAxis, labelWidth, planTest, testShades, type TestParam } from "../src/lib/materialTest";
+import { PARAM_INFO, cutLayerSettings, defaultAxis, freshCut, fromPreset, labelWidth, planTest, testShades, type TestParam } from "../src/lib/materialTest";
 
 let failed = 0;
 const ok = (cond: boolean, what: string) => {
@@ -1054,6 +1054,13 @@ for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
     const two = { rows: defaultAxis("frequency", true), cols: defaultAxis("speed", true), mode: "fill" as const, base: { speed: 1000, power: 100, interval: 0.03, passes: 1, frequency: 30 }, cell: 8, gap: 3, x: 30, y: 30, labels: true, labelSize: 2 };
     ok(planTest({ ...two, source: "ir" }).cells.every((c) => c.settings.laserSource === "ir") && planTest(two).cells.every((c) => !("laserSource" in c.settings))
       && new Set(planTest({ ...two, source: "ir" }).cells.map((c) => c.settings.frequencyKhz)).size === 5, "material test: every square with the chosen source, each row its own frequency");
+    // the cut round it counts in the full size, and has its own settings; a preset without one turns it off
+    const cut = { ...freshCut(true), on: true, margin: 4 }, plain = planTest(two), out = planTest({ ...two, cut });
+    ok(Math.abs(out.fullWidth - plain.fullWidth - 8) < 1e-9 && Math.abs(out.fullHeight - plain.fullHeight - 8) < 1e-9 && out.width === plain.width && planTest({ ...two, cut: { ...cut, on: false } }).fullWidth === plain.fullWidth, "material test: the cut's margin counts all round, only when it's on");
+    const cs = cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { speed: 7, mode: "fill" } } });
+    ok(cs.mode === "line" && cs.cut && cs.speed === 7 && cs.laserSource === "ir" && cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { laserSource: "blue" } } }).laserSource === "blue", "material test: the cut is a Cut layer, with the test's source unless it has its own");
+    const back = { ...two, cut, air: false, source: "ir", ...fromPreset(two, { x: 1, y: 2 }) };
+    ok(back.cut === undefined && back.air === undefined && back.source === undefined && back.x === 1, "material test: a preset that says nothing of them turns the cut, air and source back");
   }
   const bad: string[] = [];
   const params = Object.keys(PARAM_INFO) as TestParam[];

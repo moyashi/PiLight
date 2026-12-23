@@ -5,7 +5,7 @@ import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { rectPath, translate, unionBox } from "../geom";
 import { addPage, allPages, commit, getState, makeLayer, newId, removePage, setState, switchPage, toast } from "../store";
-import { PARAM_INFO, planTest, testName, type TestSpec } from "../materialTest";
+import { cutLayerSettings, PARAM_INFO, planTest, testName, type TestSpec } from "../materialTest";
 import type { Item, Layer, TextSpec } from "../types";
 import { getPrefs } from "../prefs";
 import { sansFont } from "../fonts";
@@ -22,7 +22,7 @@ export const TEST_PAGE = "Material test";
 export type TestPlace = { at: "center" } | { at: "position"; x: number; y: number };
 
 /** The test's squares and labels (one layer per square, so each burns with its own settings; the labels on one
- *  layer), grouped, not yet moved to their place. `first` numbers the new layers after those already there. */
+ *  layer) and the cut round them, grouped, not yet moved to their place. `first` numbers the new layers after those already there. */
 export async function buildTest(spec: TestSpec, first: number): Promise<{ layers: Layer[]; items: Item[] }> {
   const m = getState().machine;
   const galvo = m?.motion === "galvo";
@@ -48,6 +48,14 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
         /* a missing label isn't worth failing the test for */
       }
     }
+  }
+  // last, so nothing moves before it's engraved; round what's really there, as the labels' planned widths are a guess
+  const box = spec.cut?.on ? unionBox(items) : null;
+  if (box) {
+    const l = makeLayer(first + layers.length, { ...cutLayerSettings(spec), name: `${testName(spec)}: cut out`, color: "#ff2d95" });
+    const m = spec.cut!.margin;
+    layers.push(l);
+    items.push({ kind: "vector", id: newId(), layerId: l.id, name: "Cut out", paths: [rectPath(box.minX - m, box.minY - m, box.maxX - box.minX + 2 * m, box.maxY - box.minY + 2 * m)], groupId: gid });
   }
   return { layers, items };
 }
