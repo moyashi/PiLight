@@ -260,6 +260,8 @@ shows the manufacturer's value; press it to go back to that. When a newer device
   100 mm line that burns 98 mm long needs +2.04 %. 0 means as drawn.
 - **Offset X** and **Offset Y** (gantry lasers): if the laser burns to one side of where you placed the design, this
   moves everything it does. A burn 1 mm too far right needs −1. **Tools ▸ Calibrate Laser…** can measure it for you.
+  xTool lasers don't need an offset or scale. If one has them, maybe left from an earlier calibration, designs placed on
+  the laser's own photo can miss, so PiLight offers to set them to 0 when it connects.
 - **Return to finish position** (GRBL and Ruida lasers): where the head goes after a job or a frame, in mm from the
   origin. **0, 0** is the origin itself. Turn it off to leave the head where the work ended. It's for jobs placed with
   **Start from** set to **Absolute**: with **Current position** or **User origin** the head goes back to where it was.

@@ -15,7 +15,7 @@ import { simulating } from "../lib/connKinds";
 import { backUpLaser, openLaserTest, readDollars } from "../lib/actions";
 import { FRAME_POWER_MAX, finishOf, framePowerPct } from "../lib/frame";
 import { isGrbl } from "../lib/macros";
-import { capsFor, galvoCard } from "../lib/caps";
+import { capsFor, galvoCard, leftoverOffset, NO_OFFSET } from "../lib/caps";
 import { driverOf, driverOptions } from "../lib/pidev/drivers";
 import { chooseCor } from "../lib/jczFiles";
 import { getState, setState, toast, useStore } from "../lib/store";
@@ -301,6 +301,12 @@ function MotionPage({ m, up }: DeviceTabProps) {
             <div className="grid2">
               <Num label={t("Offset X")} unit="mm" value={m.offsetX ?? 0} step={0.1} min={-50} max={50} onChange={(offsetX) => up({ offsetX })} hint={t("If the job lands to one side of where you placed the design, move everything the device does: a job 1 mm too far right needs −1. Tools ▸ Calibrate Laser… measures it")} />
               <Num label={t("Offset Y")} unit="mm" value={m.offsetY ?? 0} step={0.1} min={-50} max={50} onChange={(offsetY) => up({ offsetY })} hint={t("The same front to back: + moves the burn towards the front")} />
+            </div>
+          )}
+          {leftoverOffset(m) && (
+            <div className="field">
+              <p className="muted-text">{t("This laser doesn't need an offset or scale. They move every frame and job, but not a photo from its camera.")}</p>
+              <div className="row"><button className="btn small" onClick={() => up(NO_OFFSET)}>{t("Set to 0")}</button></div>
             </div>
           )}
           <FinishPosition m={m} up={up} />

@@ -5,7 +5,7 @@ import { expandSubLayers, fullName } from "../subLayers";
 import { pageSendsFor } from "../deviceTabs";
 import { fmtLen } from "../units";
 import { designName } from "../projectName";
-import { capsFor, holdsRedDot, linkCaps, measureHow, rotaryRefused } from "../caps";
+import { capsFor, holdsRedDot, leftoverOffset, linkCaps, measureHow, NO_OFFSET, offsetKey, rotaryRefused } from "../caps";
 import { openSimWindow } from "../simLink";
 import { patchMachine } from "../machineSettings";
 import { connectionOf, linkOf, realLink, simulating } from "../connKinds";
@@ -246,6 +246,7 @@ async function tryConnect(): Promise<string> {
     setState({ connected: true, connKind: link.connKind, status: null, progress: null });
     connectedNow(s.machine.name);
     void syncFromController(session);
+    void askLeftoverOffset();
     // lasers set to home when connected
     if (s.machine.homeOnConnect && !capsFor(s.machine).grblCommands) home(); // GRBL: in syncFromController
     return "";
@@ -258,6 +259,31 @@ async function tryConnect(): Promise<string> {
 function connectedNow(name: string) {
   toast(t("Connected to {name}.", { name }));
   sound("connect");
+}
+
+/** Just connected to a laser that needs no calibration but has an offset or scale: ask once whether to set them to 0.
+ *  Never by itself: they may have been typed in on purpose. */
+async function askLeftoverOffset() {
+  const s = getState();
+  const m = s.machine;
+  if (!m || !leftoverOffset(m) || m.offsetKept === offsetKey(m)) return;
+  const values = [
+    m.offsetX ? `${t("Offset X")} ${fmtLen(m.offsetX, s.units)}` : "",
+    m.offsetY ? `${t("Offset Y")} ${fmtLen(m.offsetY, s.units)}` : "",
+    m.scaleXPct ? `${t("Scale X")} ${m.scaleXPct} %` : "",
+    m.scaleYPct ? `${t("Scale Y")} ${m.scaleYPct} %` : "",
+  ].filter(Boolean).join("\n");
+  const reset = await ask(
+    t("{laser} has these values in Device Settings:\n\n{values}\n\nThey move or stretch every frame and job, but not a photo from the laser's camera, so a design placed on the photo can miss. This laser doesn't need them, and they may be left from an earlier calibration.\n\nSet them to 0?", { laser: m.name, values }),
+    { title: t("Offset and scale"), kind: "warning", okLabel: t("Set to 0"), cancelLabel: t("Keep") },
+  );
+  // another laser was picked, or the values changed, while it was asked: next time
+  const now = getState().machine;
+  if (!now || now.id !== m.id || offsetKey(now) !== offsetKey(m)) return;
+  if (!reset) return patchMachine({ offsetKept: offsetKey(m) });
+  patchMachine({ ...NO_OFFSET, offsetKept: undefined });
+  log({ dir: "info", text: t("Offset and scale set to 0. They were: {values}.", { values: values.replace(/\n/g, ", ") }) });
+  toast(t("Offset and scale are 0 now."), "info");
 }
 
 /** Connect without offering a simulation: where PiLight does it by itself, and in the laser test. */
@@ -329,6 +355,7 @@ export async function autoConnect() {
     void syncFromController(session);
     log({ dir: "info", text: t("Connected to {name} automatically.", { name: String(m.name) }) });
     connectedNow(m.name);
+    void askLeftoverOffset();
     if (m.homeOnConnect && !capsFor(m).grblCommands) home(); // GRBL: in syncFromController
   } catch (e) {
     log({ dir: "info", text: t("Couldn't connect to {name} automatically ({e}). Press Connect when it's ready.", { name: String(m.name), e: String(e) }) });

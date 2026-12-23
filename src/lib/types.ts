@@ -432,6 +432,8 @@ export interface Machine {
   /** Print & Cut on this laser: prints go in the same place every time (a jig), and where the two marks were last found
    *  on the bed, on the laser itself and on the virtual one */
   printCut?: { jig?: boolean; last?: MarkSpots; simLast?: MarkSpots };
+  /** offset and scale the user chose to keep on a laser that needs no calibration (`offsetKey` in caps.ts) */
+  offsetKept?: string;
   /** a job has finished on this laser in PiLight (an unverified catalog laser then asks whether it works) */
   jobDone?: boolean;
   /** the user told PiLight this laser works (sent once; hides the question) */

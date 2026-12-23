@@ -23,7 +23,7 @@ import { fillDriverOptions, makerMacros, rebaseOnDevice, reportedModelPatch, sta
 import { makeLayer } from "../src/lib/store";
 import { checkDevice, deviceModels, readPidev, templateProblems, templateValueProblem, type Device } from "../src/lib/pidev/load";
 import type { Machine } from "../src/lib/types";
-import { canCalibrate, capsFor, linkCaps, measureHow } from "../src/lib/caps";
+import { NO_OFFSET, canCalibrate, capsFor, leftoverOffset, linkCaps, measureHow, offsetKey } from "../src/lib/caps";
 import { connKindsFor, connectionOf, familyFor, fitsFound, linksFor, ownJobFile, savesOnly } from "../src/lib/connKinds";
 import { fillMachine, ownConnection } from "../src/lib/machineSettings";
 import { makerAppFor, xtoolProfileFor } from "../src/lib/laserCatalog";
@@ -921,6 +921,14 @@ for (const x of LASER_CATALOG.find((c) => c.maker === "xTool")!.models) {
   ok(!canCalibrate(hand) && nothingToCalibrate(hand, false)?.includes("brand") === true, "an xTool set up by hand needs no calibration either");
   const cox = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model.startsWith("COX"))!)!;
   ok(canCalibrate(cox) && nothingToCalibrate(cox, false) === null, "a COX is calibrated as before");
+  // an offset left on a laser that needs no calibration is pointed out (the user's P3, 2026-12-23)
+  const p3 = { ...hand, motion: "gantry", ...NO_OFFSET } as Machine;
+  ok(!leftoverOffset(p3) && offsetKey(p3) === "", "no offset or scale: nothing to say");
+  for (const k of ["offsetX", "offsetY", "scaleXPct", "scaleYPct"] as const) ok(leftoverOffset({ ...p3, [k]: -1.95 }), `${k} left on an xTool is pointed out`);
+  ok(offsetKey({ ...p3, offsetY: 18.83 }) !== offsetKey({ ...p3, offsetY: 18.8 }), "other values are asked about again");
+  ok(!leftoverOffset({ ...p3, motion: "galvo", offsetY: 5 }), "galvos don't use these");
+  const plain = { ...LASER_CATALOG.flatMap((c) => c.models.map((x) => fromCatalog(profiles, c.maker, x))).find((x) => x && x.motion === "gantry" && canCalibrate(x))!, offsetY: 5 } as Machine;
+  ok(plain.motion === "gantry" && !leftoverOffset(plain), "a laser PiLight calibrates keeps its offset");
   const read = (features: object) => deviceModels({ json: { ...folderDevice(join(devDir, "com.commarker.cox")).json, laser: { ...folderDevice(join(devDir, "com.commarker.cox")).json.laser, features } }, read: () => undefined, source: "shipped" } as Device).models[0].device;
   ok(read({ calibration: false })?.calibration === false && read({})?.calibration === undefined, "any profile can say so");
 }

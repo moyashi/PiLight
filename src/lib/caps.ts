@@ -180,3 +180,14 @@ export const holdsRedDot = (m: Machine) => galvoCard(m) && !(m.controller === "b
 /** Whether PiLight can calibrate the laser itself (lens, size, position): what its profile says (`features.calibration`),
  *  else its driver. A camera to line up and the rotary are apart from this (the user, 2026-12-22). */
 export const canCalibrate = (m: Machine) => deviceModelOf(m)?.device?.calibration ?? !driverCaps(m).selfCalibrated;
+
+/** A laser's offset and scale as one value, "" when all are 0. */
+export const offsetKey = (m: Machine) => {
+  const v = [m.offsetX, m.offsetY, m.scaleXPct, m.scaleYPct].map((n) => n || 0);
+  return v.some((n) => n !== 0) ? v.join(" ") : "";
+};
+
+/** Offset or scale on a laser that needs no calibration: most likely left from calibrating it in an older PiLight. They
+ *  move every job, but not the photo the laser's camera lines up itself (the user's P3 cut 19 mm off, 2026-12-23). */
+export const leftoverOffset = (m: Machine) => m.motion === "gantry" && !m.virtualLaser && !canCalibrate(m) && offsetKey(m) !== "";
+export const NO_OFFSET = { offsetX: 0, offsetY: 0, scaleXPct: 0, scaleYPct: 0 };
