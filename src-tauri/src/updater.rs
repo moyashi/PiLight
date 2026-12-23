@@ -121,6 +121,9 @@ struct Progress {
 /// Download the release's installer and hand over to it; PiLight quits once it's under way.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, asset_id: u64, name: String) -> R<()> {
+    if crate::store_app::packaged() {
+        return Err("The Microsoft Store updates this PiLight.".into());
+    }
     tauri::async_runtime::spawn_blocking(move || {
         // only a plain file name from GitHub's list (no paths)
         let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c)).collect();

@@ -23,6 +23,7 @@ mod session;
 mod connect;
 mod mcp;
 mod updater;
+mod store_app;
 mod device_index;
 mod net_camera;
 
@@ -1827,6 +1828,7 @@ fn main() {
             device_index::device_package_fetch,
             mcp::mcp_config,
             mcp::mcp_reply,
+            store_app::store_app,
             updater::update_check,
             updater::update_install,
             updater::update_failed,

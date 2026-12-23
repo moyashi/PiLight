@@ -27,6 +27,7 @@ export function checkAtStart() {
   if (!getPrefs().checkUpdatesOnStart) return;
   setTimeout(async () => {
     try {
+      if (await api.storeApp()) return; // the Microsoft Store updates its own version
       const info = await api.updateCheck();
       if (info.newer) {
         found = info;

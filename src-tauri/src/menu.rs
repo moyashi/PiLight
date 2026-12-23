@@ -340,10 +340,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "help.suggest", &tr("Suggest a Feature…"), None)?)
         .item(&item(app, "help.feedback", &tr("Send Feedback…"), None)?);
     if !mac {
-        help = help
-            .separator()
-            .item(&item(app, "app.updates", &tr("Check for Updates…"), None)?)
-            .item(&item(app, "app.about", &tr("About PiLight"), None)?);
+        help = help.separator();
+        // the Microsoft Store updates its own version
+        if !crate::store_app::packaged() {
+            help = help.item(&item(app, "app.updates", &tr("Check for Updates…"), None)?);
+        }
+        help = help.item(&item(app, "app.about", &tr("About PiLight"), None)?);
     }
     let help = help.build()?;
 

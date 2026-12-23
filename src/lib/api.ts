@@ -18,6 +18,8 @@ export interface McpInfo { running: boolean; port: number; exe: string; error: s
 export interface UpdateInfo { current: string; latest: string; newer: boolean; notes: string; page: string; assetId: number | null; assetName: string | null; assetSize: number }
 
 export const api = {
+  /** the Microsoft Store version, which the Store updates */
+  storeApp: () => invoke<boolean>("store_app"),
   updateCheck: () => invoke<UpdateInfo>("update_check"),
   updateInstall: (assetId: number, name: string) => invoke<void>("update_install", { assetId, name }),
   /** the last update couldn't replace the app: where the new version is open ("" if gone), else null */

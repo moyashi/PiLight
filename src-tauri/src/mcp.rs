@@ -188,7 +188,7 @@ pub struct McpInfo {
 pub fn mcp_config(app: AppHandle, enabled: bool, allow_motion: bool) -> McpInfo {
     let _ = APP.set(app);
     ALLOW_MOTION.store(allow_motion, Ordering::SeqCst);
-    let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    let exe = crate::store_app::program();
     let mut server = SERVER.lock().unwrap();
     let mut error = None;
     if !enabled {

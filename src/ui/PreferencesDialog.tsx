@@ -36,6 +36,8 @@ export function PreferencesDialog() {
   const pickTab = (t: PrefTab) => setTab(t);
   const [p, setP] = useState<Prefs>(getPrefs());
   const [units, setU] = useState<Units>(getState().units);
+  const [storeApp, setStoreApp] = useState(false); // the Microsoft Store updates its own version
+  useEffect(() => { if (inTauri) api.storeApp().then(setStoreApp).catch(() => {}); }, []);
   // start from the saved values each time it opens
   useEffect(() => {
     if (open) { setP(getPrefs()); setU(getState().units); setTab("general"); }
@@ -153,7 +155,7 @@ export function PreferencesDialog() {
                   </section>
                   <section>
                     <h3>{t("When PiLight opens")}</h3>
-                    <Toggle label={t("Check for updates")} value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint={t("If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time.")} />
+                    {!storeApp && <Toggle label={t("Check for updates")} value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint={t("If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time.")} />}
                     <Toggle label={t("Show Getting Started")} value={p.welcomeEveryLaunch} onChange={(welcomeEveryLaunch) => up({ welcomeEveryLaunch })} hint={t("It's always in Help ▸ Getting Started")} />
                   </section>
                   <AssistantSection p={p} up={up} />
