@@ -9,6 +9,7 @@ other language is one file in `src/locales/`:
 | `es.json` | Español |
 | `fr.json` | Français |
 | `it.json` | Italiano |
+| `ru.json` | Русский |
 | `zh-CN.json` | 简体中文 (Simplified Chinese) |
 
 Pick a language in the **🌐** menu at the end of the menu bar (right of Help). Each one shows how much is translated (for example "Deutsch (40 %)"); text
@@ -20,8 +21,8 @@ if it's one of the languages above, and English otherwise.
 
 ## Translating
 
-All five languages have a complete first translation (Italian 2026-12-18; German, Spanish, French and Chinese
-2026-12-19), written by an AI
+All six languages have a complete first translation (Italian 2026-12-18; German, Spanish, French and Chinese
+2026-12-19; Russian 2026-12-23), written by an AI
 assistant from the English. They haven't been checked by a native speaker yet:
 corrections are the most useful help right now, especially laser terms (cut,
 engrave, score, kerf, lead-in, overcut, air assist, frame…).
@@ -73,5 +74,5 @@ English isn't in the files yet: please report it.
   or `i18n.ts`: they run before the language is read.
 - Numbers and dates: use `Intl` with `language()` from i18n.ts.
 - Ready for translating (2026-12-18): the native menus, toolbars, panels, the design canvas, and the dialogs, wizards
-  and messages made in TypeScript. Messages from the Rust side and the help pages are still English-only. All five
+  and messages made in TypeScript. Messages from the Rust side and the help pages are still English-only. All six
   languages cover all of it.

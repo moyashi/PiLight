@@ -22,6 +22,7 @@ export const LANGUAGES: { code: string; name: string }[] = [
   { code: "es", name: "Español" },
   { code: "fr", name: "Français" },
   { code: "it", name: "Italiano" },
+  { code: "ru", name: "Русский" },
   { code: "zh-CN", name: "简体中文" },
 ];
 /** Shows every translated piece of text in look-alike accented letters, so text that isn't translated yet stands out. */
