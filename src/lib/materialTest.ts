@@ -6,7 +6,7 @@ import { modePatch } from "./layerMode";
 import type { Layer, LayerMode } from "./types";
 import { fmtSpeed, type SpeedUnit, type Units } from "./units";
 
-export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency";
+export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency" | "pulse";
 
 // `short` goes in front of the value in the test's layer names ("S100 · P50%"); passes read "2×" by themselves
 export const PARAM_INFO: Record<TestParam, { label: string; short: string; unit: string; key: keyof Layer; integer?: boolean }> = {
@@ -15,6 +15,7 @@ export const PARAM_INFO: Record<TestParam, { label: string; short: string; unit:
   interval: { label: tr("Line interval"), short: "I", unit: "mm", key: "interval" },
   passes: { label: tr("Passes"), short: "", unit: "×", key: "passes", integer: true },
   frequency: { label: tr("Frequency"), short: "F", unit: "kHz", key: "frequencyKhz" },
+  pulse: { label: tr("Q-Pulse"), short: "Q", unit: "ns", key: "pulseNs" },
 };
 
 export interface Axis {
@@ -36,7 +37,7 @@ export interface TestSpec {
   /** air assist, labels included; left out = on, as tests saved before it had a switch (PiLight#150) */
   air?: boolean;
   /** settings for whatever isn't being varied */
-  base: { speed: number; power: number; interval: number; passes: number; frequency: number };
+  base: { speed: number; power: number; interval: number; passes: number; frequency: number; /** left out: a new layer's */ pulse?: number };
   cell: number;
   gap: number;
   /** top-left of the grid (labels sit above and to the left of it) */
@@ -118,6 +119,7 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s", lu: Units = "mm"):
     interval: s.base.interval,
     passes: s.base.passes,
     frequencyKhz: s.base.frequency,
+    ...(s.base.pulse !== undefined ? { pulseNs: s.base.pulse } : {}),
     airAssist: s.air !== false,
     ...(s.source ? { laserSource: s.source } : {}),
   };
@@ -177,12 +179,13 @@ export function withPreset(list: TestSpec[], spec: TestSpec): TestSpec[] {
 
 /** Sensible starting ranges for each setting. `ir`: the 2 W-class infrared source of a blue / infrared laser marks
  *  metal only slowly (Mecpow's own table for the X1: fills at 100 %, steel and brass 30 mm/s, iron 50, anodized
- *  aluminum 100). `khz`: the frequencies the laser takes. */
-export function defaultAxis(p: TestParam, galvo: boolean, ir = false, khz: { min?: number; max?: number } = {}): Axis {
+ *  aluminum 100). `takes`: the frequencies or pulse widths the laser takes. */
+export function defaultAxis(p: TestParam, galvo: boolean, ir = false, takes: { min?: number; max?: number } = {}): Axis {
   if (ir && p === "speed") return { param: p, from: 20, to: 100, count: 5 };
-  if (p === "frequency") {
-    const from = Math.max(20, khz.min ?? 0), to = Math.min(100, khz.max ?? 100);
-    return from < to ? { param: p, from, to, count: 5 } : { param: p, from: khz.min ?? to, to, count: 5 };
+  if (p === "frequency" || p === "pulse") {
+    const top = p === "pulse" ? 200 : 100;
+    const from = Math.max(20, takes.min ?? 0), to = Math.min(top, takes.max ?? top);
+    return from < to ? { param: p, from, to, count: 5 } : { param: p, from: takes.min ?? to, to, count: 5 };
   }
   switch (p) {
     case "speed": return galvo ? { param: p, from: 250, to: 2000, count: 5 } : { param: p, from: 50, to: 400, count: 5 };
@@ -198,6 +201,15 @@ export function withAxis(s: Pick<TestSpec, "rows" | "cols">, which: "rows" | "co
   const other = which === "rows" ? "cols" : "rows";
   const free = s[other].param === axis.param ? params.find((p) => p !== axis.param) : undefined;
   return { rows: s.rows, cols: s.cols, [which]: axis, ...(free ? { [other]: fresh(free) } : {}) };
+}
+
+/** Rows and columns the laser (or its chosen source) doesn't have moved to its first free setting. */
+export function axesFor(s: Pick<TestSpec, "rows" | "cols">, params: TestParam[], fresh: (p: TestParam) => Axis): Pick<TestSpec, "rows" | "cols"> {
+  let { rows, cols } = s;
+  const free = (other: TestParam) => params.find((p) => p !== other);
+  if (!params.includes(rows.param)) { const p = free(cols.param); if (p) rows = fresh(p); }
+  if (!params.includes(cols.param)) { const p = free(rows.param); if (p) cols = fresh(p); }
+  return { rows, cols };
 }
 
 /** Roughly how much a square's settings put into the material: power and passes, over speed, and over the line

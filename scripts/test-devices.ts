@@ -32,7 +32,7 @@ import { parseLbdev } from "../src/lib/lbdev";
 import { parseLbrn } from "../src/lib/lbrn";
 import { expandSubLayers, findLayer, fullName, moveSub, pictureOutline } from "../src/lib/subLayers";
 import { DEFAULT_SETTINGS, normalizeEntry } from "../src/lib/library";
-import { PARAM_INFO, cutLayerSettings, defaultAxis, freshCut, fromPreset, labelWidth, planTest, testShades, withAxis, type TestParam } from "../src/lib/materialTest";
+import { PARAM_INFO, cutLayerSettings, defaultAxis, freshCut, fromPreset, labelWidth, planTest, testShades, axesFor, withAxis, type TestParam } from "../src/lib/materialTest";
 
 let failed = 0;
 const ok = (cond: boolean, what: string) => {
@@ -1069,6 +1069,11 @@ for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
     const sp = { rows: { ...ax("speed"), count: 7 }, cols: ax("power") };
     const got = ([["rows", "power"], ["cols", "speed"], ["rows", "passes"]] as const).map(([w, p]) => { const r = withAxis(sp, w, ax(p), all, ax); return `${r.rows.param}/${r.cols.param}`; });
     ok(got.join() === "power/speed,power/speed,passes/power" && withAxis(sp, "cols", ax("passes"), all, ax).rows.count === 7, `material test: the other axis moves off a setting picked twice (${got.join(", ")})`);
+    // Q-Pulse is a setting of its own, kept to what the laser takes; a source or laser without it moves the axis on
+    const q = planTest({ ...two, rows: defaultAxis("pulse", true, false, { min: 1, max: 50 }) });
+    ok(q.cells[0].settings.pulseNs === 20 && q.cells.at(-1)!.settings.pulseNs === 50 && defaultAxis("pulse", true).to === 200 && !("pulseNs" in planTest(two).cells[0].settings) && planTest({ ...two, base: { ...two.base, pulse: 80 } }).cells[0].settings.pulseNs === 80, "material test: Q-Pulse on the rows, or the same for every square");
+    const moved = axesFor({ rows: ax("pulse"), cols: ax("frequency") }, all, ax), moved2 = axesFor({ rows: ax("speed"), cols: ax("pulse") }, all, ax);
+    ok(moved.rows.param === "speed" && moved.cols.param === "power" && moved2.cols.param === "power", "material test: rows and columns move off settings the laser doesn't have");
     const older = { ...two, base: { ...two.base, interval: 0.08, passes: 3 } };
     const g = fromPreset(older, { x: 0, y: 0 }, true).base, d = fromPreset(older, { x: 0, y: 0 }, false).base;
     ok(g.passes === 1 && g.interval === 0.03 && d.interval === 0.1 && g.speed === two.base.speed, "material test: an older preset's own passes and interval go back to the fixed ones");
