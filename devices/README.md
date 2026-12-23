@@ -36,12 +36,17 @@ same laser as before, for every power. Where the data came from:
   - Sculpfun V5, 150 mm lens: an owner's shared settings and confirmation (2026-12-20). Its mirror scale (about 91 %) and
     delays are theirs, rounded; what belongs to that one laser (field calibration, red dot) is left out. The 70 mm lens,
     powers and top speed are from Sculpfun's product page; that lens hasn't been tried.
-  - Longer Ray5 (10 W, USB): an owner ran all five steps of the laser test, 2026-12-22. The 20 W and ESP32 models are listed separately and
-    haven't been confirmed.
+  - Longer Ray5 (10 W, USB): an owner ran all five steps of the laser test, 2026-12-22. The 20 W and ESP32 models are
+    listed separately: the user's word (2026-12-23), no laser test reports yet.
   - NEJE 3 Pro, Creality Falcon2 and the ComMarker Omni 1's 70 mm lens: confirmed by owners, 2026-12-20.
   - Mecpow X1: an owner ran both sources, the fan and Stop with PiLight (pull request 55). Another owner's shared settings
     (2026-12-20) are the same. The mirror scales come from one laser's factory settings; the top speed is from the product
     pages. Its Z isn't set up: the steps per mm aren't known.
+  - Acmer P3 (24 W, 48 W, 2-in-1 and 2 W IR): owners use them with PiLight, says the user (2026-12-23). No laser test
+    reports yet.
+  - Creality Falcon A1 Pro, A1C, Falcon2 Pro and Falcon2 Pro S; Mecpow X3 and X5 Pro; Ortur Aufero 1,
+    Aufero 3, Laser Master 2 Pro and S2; TwoTrees TTS-55 Pro with the extension kit: the user's word (2026-12-23). No
+    laser test reports yet.
   - Cloudray MP-60 MOPA: an owner's laser test (connect, frame, run, stop), 2026-12-20.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
 - Sculpfun C2, E1 Pro, G20, G60 and V12 (2026-12-20): powers, work areas and lenses from Sculpfun's product pages and
