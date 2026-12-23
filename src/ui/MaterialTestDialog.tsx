@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { getState, setState, switchPage, toast, useStore } from "../lib/store";
 import { patchMachine } from "../lib/machineSettings";
 import { addTestToProject, closeTestPage, frameJob, openTestPage, showTest, startJob, stopLaser, type TestPageRef, type TestPlace } from "../lib/actions";
-import { defaultAxis, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
+import { defaultAxis, fixedBase, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, withAxis, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
 import { fmtTime } from "./LaserPanel";
 import type { Layer, LayerMode } from "../lib/types";
 import { entryLabel, libraryType, settingsToApply, suitsLaser } from "../lib/library";
@@ -28,7 +28,7 @@ function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
     rows: defaultAxis("speed", galvo),
     cols: defaultAxis(hasPower ? "power" : "frequency", galvo),
     mode: "fill",
-    base: { speed: galvo ? 1000 : 100, power: 50, interval: galvo ? 0.03 : 0.1, passes: 1, frequency: 30 },
+    base: { speed: galvo ? 1000 : 100, power: 50, frequency: 30, ...fixedBase(galvo) },
     cell: galvo ? 8 : 10,
     gap: galvo ? 3 : 4,
     x: 30,
@@ -41,17 +41,16 @@ function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
 /** the settings a test can vary on this laser (no Power on a fixed-power laser, Frequency only where it has one) */
 const FIELD: Record<TestParam, string> = { speed: "speed", power: "power", interval: "interval", passes: "passes", frequency: "frequency" };
 
-function AxisFields({ title, axis, onChange, exclude, galvo, ir, khz, shows }: { title: string; axis: Axis; onChange: (a: Axis) => void; exclude: TestParam; galvo: boolean; ir: boolean; khz: { min?: number; max?: number }; shows: (p: TestParam) => boolean }) {
+function AxisFields({ title, axis, onChange, params, fresh, khz }: { title: string; axis: Axis; onChange: (a: Axis) => void; params: TestParam[]; fresh: (p: TestParam) => Axis; khz: { min?: number; max?: number } }) {
   const info = PARAM_INFO[axis.param];
   const pick = axis.param === "speed" ? "layer.speed" : axis.param === "interval" ? "layer.interval" : undefined;
-  const params = (Object.keys(PARAM_INFO) as TestParam[]).filter((p) => p !== exclude && shows(p));
   const unit = info.unit === "mm" ? "mm" : info.unit === "mm/s" ? "mm/s" : undefined;
   // a frequency the laser doesn't take would be burned at its limit, and the card would show the wrong number
   const isKhz = axis.param === "frequency", lo = isKhz ? khz.min ?? 0 : 0, hi = isKhz ? khz.max : undefined;
   return (
     <div className="test-axis">
       <div className="mini-title">{title}</div>
-      <Select<TestParam> label={t("Setting")} value={axis.param} onChange={(p) => onChange(defaultAxis(p, galvo, ir, khz))} options={params.map((p) => [p, PARAM_INFO[p].label])} />
+      <Select<TestParam> label={t("Setting")} value={axis.param} onChange={(p) => p !== axis.param && onChange(fresh(p))} options={params.map((p) => [p, PARAM_INFO[p].label])} />
       <div className="grid3">
         <Num label={t("From")} unit={unit} pick={pick} value={axis.from} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(from) => onChange({ ...axis, from })} />
         <Num label={t("To")} unit={unit} pick={pick} value={axis.to} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(to) => onChange({ ...axis, to })} />
@@ -204,6 +203,8 @@ export function MaterialTestDialog() {
   };
   const plan = planTest(spec, su, lu);
   const varied = new Set([spec.rows.param, spec.cols.param]);
+  const params = (Object.keys(PARAM_INFO) as TestParam[]).filter(shows);
+  const fresh = (p: TestParam) => defaultAxis(p, galvo, ir, khz);
   // what burns, labels included, has to fit (the squares alone can fit while the labels run off)
   const area = workArea(machine);
   const fitsArea = !machine || (plan.fullWidth <= area.w && plan.fullHeight <= area.h);
@@ -271,7 +272,7 @@ export function MaterialTestDialog() {
                   onChange={(v) => {
                     const p = presets.find((x) => testName(x) === v);
                     setConfirmDelete(false);
-                    if (p) set(fromPreset(p, spec));
+                    if (p) set(fromPreset(p, spec, galvo));
                   }}
                 />
               </div>
@@ -286,8 +287,8 @@ export function MaterialTestDialog() {
             )}
           </div>
           <div className="grid2">
-            <AxisFields title={t("Vertical/Rows")} axis={spec.rows} exclude={spec.cols.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(rows) => set({ rows })} />
-            <AxisFields title={t("Horizontal/Columns")} axis={spec.cols} exclude={spec.rows.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(cols) => set({ cols })} />
+            <AxisFields title={t("Vertical/Rows")} axis={spec.rows} params={params} fresh={fresh} khz={khz} onChange={(a) => set(withAxis(spec, "rows", a, params, fresh))} />
+            <AxisFields title={t("Horizontal/Columns")} axis={spec.cols} params={params} fresh={fresh} khz={khz} onChange={(a) => set(withAxis(spec, "cols", a, params, fresh))} />
           </div>
           <div className="mini-title">{t("Test type")}</div>
           <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", t("Cut||layer type"), t("Each square is an outline, cut with its own settings")], ["fill", t("Engrave||test type"), t("Each square is filled in, engraved with its own settings")]]} />
@@ -302,13 +303,12 @@ export function MaterialTestDialog() {
               />
             </div>
           )}
-          <div className="grid3">
+          {/* what the rows and columns leave over; nothing for speed by power on most lasers */}
+          {(!varied.has("speed") || !varied.has("power") || (fields.has("frequency") && !varied.has("frequency"))) && <div className="grid3">
             {!varied.has("speed") && <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
             {!varied.has("power") && <Num label={t("Power")} unit="%" value={b.power} min={0} max={100} onChange={(power) => set({ base: { ...b, power } })} />}
-            {!varied.has("interval") && spec.mode === "fill" && <Num label={t("Interval")} unit="mm" pick="layer.interval" value={b.interval} min={0.001} step={0.01} onChange={(interval) => set({ base: { ...b, interval } })} />}
-            {!varied.has("passes") && <Num label={t("Passes")} value={b.passes} min={1} max={50} step={1} onChange={(v) => set({ base: { ...b, passes: Math.round(v) } })} />}
             {fields.has("frequency") && !varied.has("frequency") && <Num label={t("Frequency")} unit="kHz" value={b.frequency} min={khz.min ?? 1} max={khz.max} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
-          </div>
+          </div>}
           <Toggle label={t("Air assist")} value={spec.air !== false} onChange={(air) => set({ air })} hint={t("Air for the whole test, labels included")} />
           <div className="mini-title">{t("Layout")}</div>
           <div className="grid3">

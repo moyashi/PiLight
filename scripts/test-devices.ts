@@ -32,7 +32,7 @@ import { parseLbdev } from "../src/lib/lbdev";
 import { parseLbrn } from "../src/lib/lbrn";
 import { expandSubLayers, findLayer, fullName, moveSub, pictureOutline } from "../src/lib/subLayers";
 import { DEFAULT_SETTINGS, normalizeEntry } from "../src/lib/library";
-import { PARAM_INFO, cutLayerSettings, defaultAxis, freshCut, fromPreset, labelWidth, planTest, testShades, type TestParam } from "../src/lib/materialTest";
+import { PARAM_INFO, cutLayerSettings, defaultAxis, freshCut, fromPreset, labelWidth, planTest, testShades, withAxis, type TestParam } from "../src/lib/materialTest";
 
 let failed = 0;
 const ok = (cond: boolean, what: string) => {
@@ -1063,7 +1063,15 @@ for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
     ok(Math.abs(out.fullWidth - plain.fullWidth - 8) < 1e-9 && Math.abs(out.fullHeight - plain.fullHeight - 8) < 1e-9 && out.width === plain.width && planTest({ ...two, cut: { ...cut, on: false } }).fullWidth === plain.fullWidth, "material test: the cut's margin counts all round, only when it's on");
     const cs = cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { speed: 7, mode: "fill" } } });
     ok(cs.mode === "line" && cs.cut && cs.speed === 7 && cs.laserSource === "ir" && cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { laserSource: "blue" } } }).laserSource === "blue", "material test: the cut is a Cut layer, with the test's source unless it has its own");
-    const back = { ...two, cut, air: false, source: "ir", ...fromPreset(two, { x: 1, y: 2 }) };
+    const back = { ...two, cut, air: false, source: "ir", ...fromPreset(two, { x: 1, y: 2 }, true) };
+    // both pulldowns list every setting; picking the other's moves the other to its first free one
+    const all = ["speed", "power", "interval", "passes"] as TestParam[], ax = (p: TestParam) => defaultAxis(p, false);
+    const sp = { rows: { ...ax("speed"), count: 7 }, cols: ax("power") };
+    const got = ([["rows", "power"], ["cols", "speed"], ["rows", "passes"]] as const).map(([w, p]) => { const r = withAxis(sp, w, ax(p), all, ax); return `${r.rows.param}/${r.cols.param}`; });
+    ok(got.join() === "power/speed,power/speed,passes/power" && withAxis(sp, "cols", ax("passes"), all, ax).rows.count === 7, `material test: the other axis moves off a setting picked twice (${got.join(", ")})`);
+    const older = { ...two, base: { ...two.base, interval: 0.08, passes: 3 } };
+    const g = fromPreset(older, { x: 0, y: 0 }, true).base, d = fromPreset(older, { x: 0, y: 0 }, false).base;
+    ok(g.passes === 1 && g.interval === 0.03 && d.interval === 0.1 && g.speed === two.base.speed, "material test: an older preset's own passes and interval go back to the fixed ones");
     ok(back.cut === undefined && back.air === undefined && back.source === undefined && back.x === 1, "material test: a preset that says nothing of them turns the cut, air and source back");
   }
   const bad: string[] = [];

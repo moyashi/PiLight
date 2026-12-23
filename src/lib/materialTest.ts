@@ -63,9 +63,13 @@ export const freshCut = (galvo: boolean): TestCut => ({ on: false, margin: galvo
 /** The cut layer's settings, with the test's own laser source unless the cut has one. */
 export const cutLayerSettings = (s: TestSpec): Partial<Layer> => ({ ...(s.source ? { laserSource: s.source } : {}), ...s.cut?.set, ...modePatch("cut") });
 
+/** Every test runs one pass at this line interval unless it varies them, so neither has a field of its own (the user,
+ *  2026-12-23). */
+export const fixedBase = (galvo: boolean) => ({ interval: galvo ? 0.03 : 0.1, passes: 1 });
+
 /** A saved test as the dialog's settings: what an older or plainer preset doesn't say goes back to its default,
- *  rather than staying as the last test had it. */
-export const fromPreset = (p: TestSpec, at: { x: number; y: number }): TestSpec => ({ ...p, air: p.air, source: p.source, cut: p.cut, x: at.x, y: at.y });
+ *  rather than staying as the last test had it. An older preset's own interval and passes, which no longer show, do too. */
+export const fromPreset = (p: TestSpec, at: { x: number; y: number }, galvo: boolean): TestSpec => ({ ...p, base: { ...p.base, ...fixedBase(galvo) }, air: p.air, source: p.source, cut: p.cut, x: at.x, y: at.y });
 
 /** Evenly spaced values from `from` to `to`: whole numbers for everything but the line interval (the user,
  *  2026-12-15: "137.5 mm/s" was more than a test card needs), at least 1 for speed and passes. */
@@ -186,6 +190,14 @@ export function defaultAxis(p: TestParam, galvo: boolean, ir = false, khz: { min
     case "interval": return galvo ? { param: p, from: 0.01, to: 0.05, count: 5 } : { param: p, from: 0.05, to: 0.25, count: 5 };
     case "passes": return { param: p, from: 1, to: 4, count: 4 };
   }
+}
+
+/** The rows or the columns changed to `axis`. Both can pick any of the laser's settings (`params`, in the pulldown's
+ *  order); when that's what the other one has, the other moves to the first that isn't (the user, 2026-12-23). */
+export function withAxis(s: Pick<TestSpec, "rows" | "cols">, which: "rows" | "cols", axis: Axis, params: TestParam[], fresh: (p: TestParam) => Axis): Pick<TestSpec, "rows" | "cols"> {
+  const other = which === "rows" ? "cols" : "rows";
+  const free = s[other].param === axis.param ? params.find((p) => p !== axis.param) : undefined;
+  return { rows: s.rows, cols: s.cols, [which]: axis, ...(free ? { [other]: fresh(free) } : {}) };
 }
 
 /** Roughly how much a square's settings put into the material: power and passes, over speed, and over the line

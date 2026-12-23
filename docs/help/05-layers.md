@@ -562,9 +562,11 @@ looks best on your material. Then you copy that square's settings into a layer a
 2. Under **Vertical/Rows**, pick the **Setting** that changes from row to row, with **From**, **To** and **Count**
    (up to 20). The picture on the left shows the values.
 3. Under **Horizontal/Columns**, do the same for a second setting. You can vary **Speed**, **Power**, **Line
-   interval**, **Passes** and, on lasers that have it, **Frequency**.
-4. Under **Test type**, choose **Cut** (each square is an outline) or **Engrave** (each square is filled in). Below
-   it, set the values that stay the same in every square.
+   interval**, **Passes** and, on lasers that have it, **Frequency**. If you pick the setting the other one has, the
+   other one changes to the first setting in its list that's free.
+4. Under **Test type**, choose **Cut** (each square is an outline) or **Engrave** (each square is filled in). If a
+   setting such as **Speed** or **Power** isn't on the rows or columns, set the value every square uses. Unless you
+   test them, every square gets one pass, and engraved ones a line interval of 0.1 mm (0.03 mm on galvo lasers).
    Turn **Air assist** off if you engrave without it.
 5. Under **Layout**, set the **Square** size, the **Gap** between squares and the **Label height**.
 6. Leave **Engrave labels** on to burn the row and column values beside the grid.
