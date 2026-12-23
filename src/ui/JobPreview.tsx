@@ -6,6 +6,7 @@
 // the whole job, faint) is drawn once; a "done" canvas gets segments added as
 // time moves forward (redrawn from the start only when scrubbing back); the
 // visible canvas composites both and adds the head marker.
+import { pixelRatio } from "../lib/uiScale";
 import { wheelAction } from "../lib/wheel";
 import { t as tr } from "../lib/i18n";
 import { findLayer, fullName } from "../lib/subLayers";
@@ -175,7 +176,7 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
   useEffect(() => {
     const c = cv.current;
     if (!c || !size.w || !size.h) return;
-    const dpr = devicePixelRatio;
+    const dpr = pixelRatio();
     const fs = Math.min((size.w - 30) / machine.bedW, (size.h - 30) / machine.bedH);
     const v = view ?? { s: fs, ox: (size.w - machine.bedW * fs) / 2, oy: (size.h - machine.bedH * fs) / 2 };
     const s = v.s;

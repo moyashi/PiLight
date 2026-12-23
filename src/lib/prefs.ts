@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_THEME } from "./themes";
 import type { WheelMode } from "./wheel";
+import { cleanScale } from "./uiScale";
 
 export interface Prefs {
   /** UI theme id (built-in or "custom:<file>") */
@@ -15,6 +16,8 @@ export interface Prefs {
   iconSet: string;
   /** line weight of PiLight's own icons */
   iconWeight: "thin" | "regular" | "bold";
+  /** size of the text and everything else PiLight draws, in % (uiScale.ts) */
+  uiScale: number;
   // editor
   /** minutes between autosaves of unsaved work; 0 = off */
   autosaveMinutes: number;
@@ -92,6 +95,7 @@ export const DEFAULT_PREFS: Prefs = {
   themeSystem: false,
   iconSet: "",
   iconWeight: "regular",
+  uiScale: 100,
   language: "auto",
   speedTime: "auto",
   speedLen: "auto",
@@ -163,6 +167,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   p.customKeys = Object.fromEntries(Object.entries(p.customKeys).filter(([k, v]) => typeof k === "string" && typeof v === "string"));
   p.eraserSize = Number.isFinite(p.eraserSize) ? Math.min(200, Math.max(4, p.eraserSize)) : 20;
   if (!["thin", "regular", "bold"].includes(p.iconWeight)) p.iconWeight = "regular";
+  p.uiScale = cleanScale(p.uiScale);
   p.autosaveMinutes = Math.max(0, Math.min(60, p.autosaveMinutes));
   p.snapStep = Math.max(0, Math.min(100, p.snapStep));
   p.textSize = Math.max(0.5, Math.min(500, p.textSize));

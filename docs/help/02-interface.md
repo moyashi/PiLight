@@ -307,6 +307,9 @@ It happens straight away, without waiting for **OK**.
 
 ### General
 
+- **Text and interface size:** makes all of PiLight's text, buttons and panels larger or smaller, from 90% to 200%. The
+  window changes as you choose; **OK** keeps it and **Cancel** goes back. Your design isn't changed, and the menus keep
+  your computer's own text size.
 - **Themes:** see [Themes](#themes).
 - **Units:** **Millimeters** or **Inches**, and the unit for **Speed**. See [Units](#units).
 - **Keyboard shortcuts:** **PiLight** (single keys such as V, N, B, R and E pick the tools) or **LightBurn**

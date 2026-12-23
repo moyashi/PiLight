@@ -1,3 +1,4 @@
+import { pixelRatio } from "../lib/uiScale";
 import { CROSS_CURSOR, SCISSORS_CURSOR } from "./cursors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { onPanelsPage, panelsWin } from "../lib/panelsWindow";
@@ -337,7 +338,7 @@ export function DesignCanvas() {
   // ------------------------------------------------------------ render
   useEffect(() => {
     const c = ref.current!;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     const ctx = c.getContext("2d")!;
     // a new size makes a new, blank canvas, which can show for a moment: only when it did change (PiLight#165)
     const cw = Math.floor(size.w * dpr), ch = Math.floor(size.h * dpr);
@@ -552,7 +553,7 @@ export function DesignCanvas() {
         const look = effects ? imageLook(it, l) : null;
         if (look) {
           // dots stay crisp once each covers more than a screen pixel
-          const dpr = window.devicePixelRatio || 1;
+          const dpr = pixelRatio();
           ctx.imageSmoothingEnabled = w * dpr < look.canvas.width || h * dpr < look.canvas.height;
           ctx.drawImage(seeThrough(look, img, it.invert), -w / 2, -h / 2, w, h);
           ctx.imageSmoothingEnabled = true;

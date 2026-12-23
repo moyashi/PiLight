@@ -869,6 +869,24 @@ fn serial_port_hint() -> Option<String> {
     laserlink::serialports::linux_hint()
 }
 
+/// Preferences ▸ Text and interface size, in %: kept for the windows opened later.
+static UI_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(100);
+
+fn ui_scale() -> f64 {
+    UI_SCALE.load(Ordering::Relaxed) as f64 / 100.0
+}
+
+/// Show every window's page at this size (1 = as made): src/lib/uiScale.ts. On Windows the panels' own window is the web
+/// view's, not one of PiLight's (`create_main_window`), so it stays at 1.
+#[tauri::command]
+fn set_ui_scale(app: AppHandle, scale: f64) {
+    let scale = if scale.is_finite() { scale.clamp(0.5, 3.0) } else { 1.0 };
+    UI_SCALE.store((scale * 100.0).round() as u32, Ordering::Relaxed);
+    for w in app.webview_windows().values() {
+        let _ = w.set_zoom(scale);
+    }
+}
+
 /// The Virtual Laser in a window of its own: opened, or brought to the front.
 /// It runs the same app page, which sees the window's label and shows only the virtual laser;
 /// the main window feeds it the laser and the job.
@@ -893,11 +911,10 @@ async fn open_sim_window(app: AppHandle) -> R<()> {
         None => b,
     };
     let w = b.build().map_err(|e| e.to_string())?;
+    let _ = w.set_zoom(ui_scale());
     // Windows / Linux put the app menu on every window: the virtual laser window doesn't need one
     #[cfg(not(target_os = "macos"))]
     let _ = w.remove_menu();
-    #[cfg(target_os = "macos")]
-    let _ = w;
     Ok(())
 }
 
@@ -944,6 +961,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             };
             match b.build() {
                 Ok(window) => {
+                    let _ = window.set_zoom(ui_scale());
                     #[cfg(not(target_os = "macos"))]
                     let _ = window.remove_menu();
                     // (the place the page asks for isn't right with several screens)
@@ -970,10 +988,11 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The panels' window is never narrower than its tabs need (Dock.tsx measures them).
+/// The panels' window is never narrower than its tabs need (Dock.tsx measures them, in the page's pixels).
 #[tauri::command]
 fn set_panels_min_width(app: AppHandle, width: f64) {
     let Some(w) = app.get_webview_window("panels") else { return };
+    let width = width * ui_scale();
     let _ = w.set_min_size(Some(tauri::LogicalSize::new(width, 360.0)));
     // a new minimum doesn't widen a window that's already narrower
     if let (Ok(s), Ok(k)) = (w.inner_size(), w.scale_factor()) {
@@ -1844,6 +1863,7 @@ fn main() {
             set_panels_min_width,
             place_panels_window,
             reset_main_window,
+            set_ui_scale,
             min_overscan,
             find_usb_lasers,
             jcz_load_settings,

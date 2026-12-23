@@ -1,3 +1,4 @@
+import { pixelRatio } from "../lib/uiScale";
 import { t as tr } from "../lib/i18n";
 import { findLayer } from "../lib/subLayers";
 import { useEffect, useRef, useState } from "react";
@@ -122,7 +123,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   const W = m.bedW, H = m.bedH, big = Math.max(W, H);
   const galvo = m.motion === "galvo";
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(el.clientWidth, el.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   el.appendChild(renderer.domElement);
@@ -783,6 +784,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   tick();
 
   const ro = new ResizeObserver(() => {
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(el.clientWidth, el.clientHeight);
     camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
     camera.updateProjectionMatrix();
