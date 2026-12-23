@@ -115,6 +115,8 @@ export interface AppState {
   headCam: { open: boolean; src: string | null; busy: boolean; picking: boolean; at: string };
   /** where on the bed to measure the material height (design mm); null = middle of the bed */
   heightTarget: { x: number; y: number } | null;
+  /** Print & Cut: the steps done so far on this tab */
+  printCut: import("./printCut").PrintCutRun | null;
   /** the model the connected laser reports about itself ("P3"…), when it says; "" otherwise */
   laserModel: string;
   /** a job file on its way to the laser (lasers that take a whole file): preparing it, then sending
@@ -380,6 +382,7 @@ let state: AppState = {
   heightPicking: false,
   headCam: { open: false, src: null, busy: false, picking: false, at: "" },
   heightTarget: null,
+  printCut: null,
   laserModel: "",
   upload: null,
   toast: null,
@@ -657,7 +660,7 @@ export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
   "selectedOnly", "outputKey", "frameMode", "framing", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
-  "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
+  "heightTarget", "printCut", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];
 export type TabKey = (typeof TAB_KEYS)[number];

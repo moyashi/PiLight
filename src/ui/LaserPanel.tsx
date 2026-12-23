@@ -5,7 +5,7 @@ import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
 import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
-import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, jogZ, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
+import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, jogZ, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
 import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
@@ -28,10 +28,9 @@ import { ask, save } from "@tauri-apps/plugin-dialog";
 import { canMeasureHeight, cancelHeightPick, measureMaterial, setMaterialHeight, setsOwnFocus, startHeightPick } from "../lib/actions";
 import { capsFor, linkCaps, rotaryRefused } from "../lib/caps";
 import { ownDriver } from "../lib/pidev/drivers";
-import { cancelSeries, addRegistrationMarks, alignToPrint, exportArtworkSvg, hasVariableText, useSelectedAsMarks } from "../lib/actions";
-import { lengthError } from "../lib/printCut";
+import { cancelSeries, hasVariableText } from "../lib/actions";
+import { JogArrows, JogSteps } from "./JogPad";
 import { describe } from "../lib/series";
-import type { Pt } from "../lib/types";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
 
@@ -91,66 +90,6 @@ function StartFromBox() {
           <span className="spacer" />
           <MacroButton />
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Print & Cut: line the cut up with a print by jogging to its two registration marks. */
-function PrintCutBox() {
-  const marks = useStore((s) => s.doc.regMarks);
-  const status = useStore((s) => s.status);
-  const connected = useStore((s) => s.connected);
-  const units = useStore((s) => s.units);
-  const [m1, setM1] = useState<Pt | null>(null);
-  const [m2, setM2] = useState<Pt | null>(null);
-  const [scale, setScale] = useState(false);
-  const havePos = connected && !!status?.hasPos;
-  const here = (): Pt | null => (status ? { x: status.x, y: status.y } : null);
-  const fmt = (p: Pt) => fmtPt(p.x, p.y, units);
-  const err = marks && m1 && m2 ? lengthError(marks.p1, marks.p2, m1, m2) : null;
-  return (
-    <div className="print-cut">
-      <div className="row">
-        <button className="btn small" onClick={addRegistrationMarks} title={t("Two marks round the selection (or everything), on a layer that isn't burned")}>{t("Add marks")}</button>
-        <button className="btn small" onClick={useSelectedAsMarks} title={t("Your artwork already has marks: select the two of them")}>{t("Use 2 selected")}</button>
-        <button className="btn small" onClick={exportArtworkSvg} title={t("Print this at 100 % with the marks")}>{t("Export SVG…")}</button>
-      </div>
-      {!marks ? (
-        <div className="muted-text">{t("1. Add marks (or pick your own) · 2. print the artwork at actual size · 3. put the print on the bed · 4. jog to each mark and record it · 5. align.")}</div>
-      ) : (
-        <>
-          <div className="pc-step">
-            <span>{t("Mark 1")} <em>{t("(top-left)")}</em>: {m1 ? <b>{fmt(m1)}</b> : <span className="muted-text">{t("jog the laser onto it")}</span>}</span>
-            <button className="btn small" disabled={!havePos} onClick={() => setM1(here())}>{t("Record")}</button>
-          </div>
-          <div className="pc-step">
-            <span>{t("Mark 2")} <em>{t("(bottom-right)")}</em>: {m2 ? <b>{fmt(m2)}</b> : <span className="muted-text">{t("then onto this one")}</span>}</span>
-            <button className="btn small" disabled={!havePos} onClick={() => setM2(here())}>{t("Record")}</button>
-          </div>
-          {err != null && (
-            <div className={Math.abs(err) > 1 ? "warning" : "muted-text"}>
-              {err >= 0
-                ? Math.abs(err) > 1 ? t("Marks measured {len} further apart than designed — check you're on the right marks.", { len: fmtLen(Math.abs(err), units) }) : t("Marks measured {len} further apart than designed.", { len: fmtLen(Math.abs(err), units) })
-                : Math.abs(err) > 1 ? t("Marks measured {len} closer together than designed — check you're on the right marks.", { len: fmtLen(Math.abs(err), units) }) : t("Marks measured {len} closer together than designed.", { len: fmtLen(Math.abs(err), units) })}
-            </div>
-          )}
-          <div className="row">
-            <Toggle label={t("Allow scale")} value={scale} onChange={setScale} hint={t("Stretch the cut to match if your printer shrinks or grows prints slightly")} />
-            <span className="spacer" />
-            <button
-              className="btn small primary"
-              disabled={!m1 || !m2}
-              onClick={() => {
-                alignToPrint(m1!, m2!, scale);
-                setM1(null);
-                setM2(null);
-              }}
-            >
-              {t("Align cut to print")}
-            </button>
-          </div>
-        </>
       )}
     </div>
   );
@@ -411,17 +350,7 @@ export function MovePane() {
           </button>
         </div>
         <div className="jog">
-          <div className="jog-pad">
-            <span />
-            <button disabled={!connected} onClick={() => jog(0, -1, step, jogFeed)}>▲</button>
-            <span />
-            <button disabled={!connected} onClick={() => jog(-1, 0, step, jogFeed)}>◀</button>
-            <button className="jog-home" disabled={!connected} onClick={home} title={t("Home ($H)")}>⌂</button>
-            <button disabled={!connected} onClick={() => jog(1, 0, step, jogFeed)}>▶</button>
-            <span />
-            <button disabled={!connected} onClick={() => jog(0, 1, step, jogFeed)}>▼</button>
-            <span />
-          </div>
+          <JogArrows step={step} />
           {rotary && (
             <div className="jog-rot" title={t("Turn the object on the rotary by the step size, measured on its surface")}>
               <span className="field-label">{t("Rotary")}</span>
@@ -436,11 +365,7 @@ export function MovePane() {
               <button disabled={!connected || running} onClick={() => jogZ(-zStep)} title={t("Z down {d}: the head and the material get closer. If they move apart, turn on Reverse Z in Device Settings", { d: zBy })}>▼</button>
             </div>
           )}
-          <div className="jog-steps">
-            {(units === "in" ? [[0.254, "0.01 in"], [2.54, "0.1 in"], [25.4, "1 in"], [50.8, "2 in"]] as const : [[0.1, "0.1 mm"], [1, "1 mm"], [10, "10 mm"], [50, "50 mm"]] as const).map(([s, l]) => (
-              <button key={l} className={Math.abs(s - step) < 1e-9 ? "on" : ""} onClick={() => setStep(s)}>{l}</button>
-            ))}
-          </div>
+          <JogSteps step={step} setStep={setStep} />
         </div>
       </Section>
       </fieldset>
@@ -582,13 +507,6 @@ export function JobPane() {
   );
 }
 
-export function PrintCutPane() {
-  return (
-    <Section title={t("Print & Cut")}>
-      <PrintCutBox />
-    </Section>
-  );
-}
 export function RotaryPane() {
   const machine = useStore((s) => s.machine);
   const refused = useStore((s) => rotaryRefused(s));

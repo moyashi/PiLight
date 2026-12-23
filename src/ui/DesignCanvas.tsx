@@ -29,6 +29,8 @@ export function measureText(a: Pt, b: Pt, u: Units) {
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { headOnDesign, jobOrigin } from "../lib/frame";
+import { placeOf, useDock } from "../lib/dock";
+import { marksOf } from "../lib/printCut";
 import { wheelAction } from "../lib/wheel";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
@@ -90,6 +92,8 @@ export function DesignCanvas() {
   // that), but while a job runs only on the page it was started from
   const headHere = useStore((s) => !s.progress?.running || s.jobPageId === s.pageId);
   const origin = useMemo(() => (machine ? jobOrigin(withoutShownPaths(doc), machine) : null), [doc, machine]);
+  // Print & Cut's two marks are numbered while its pane is open
+  const printCut = placeOf(useDock(), "printcut") != null;
   const ownFocus = useStore((s) => canMeasureHeight(s));
   const heightTarget = useStore((s) => s.heightTarget);
   const measuring = useStore((s) => s.measuring);
@@ -995,6 +999,18 @@ export function DesignCanvas() {
       ctx.font = "11px -apple-system, system-ui, sans-serif";
       ctx.fillText(t("Click to measure here"), tp.x + 13, tp.y - 11);
     }
+
+    // Print & Cut: which mark is 1 and which is 2
+    const marks = printCut ? marksOf(doc) : null;
+    if (marks)
+      [marks.p1, marks.p2].forEach((m, i) => {
+        const p = toPx(m);
+        ctx.fillStyle = "#1f6fd6"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x + 16, p.y - 16, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px -apple-system, system-ui, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(String(i + 1), p.x + 16, p.y - 12);
+        ctx.textAlign = "left";
+      });
 
     // head-camera spot (follows the mouse after "Look at a spot")
     if (looking && cursor) {

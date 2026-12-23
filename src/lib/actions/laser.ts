@@ -295,6 +295,20 @@ export const simulateLaser = () => holdTab(async () => {
   openSimWindow().catch((e) => toast(String(e), "error"));
 });
 
+/** Connect in Print & Cut: to the laser, or to the virtual one if the laser can't be reached (the user, 2026-12-22; only
+ *  there: Connect in the Laser pane asks first). It says so, and the steps keep saying it's the virtual laser. */
+export const connectOrSimulate = () => holdTab(async () => {
+  const s = getState();
+  if (!s.machine) return toast(t("Add a laser first."), "error");
+  if (s.connected) return;
+  const why = realLink(s).connKind === "file" ? t("PiLight only saves job files for it.") : await tryConnect();
+  if (!why) return;
+  await simulateLaser();
+  const laser = getState().machine?.name ?? "";
+  if (simulating(getState())) toast(t("Couldn't connect to {laser}, so this is the virtual laser: nothing is really cut. ({why})", { laser, why }), "info", 9000);
+  else toast(why, "error");
+});
+
 /** At launch: connect to the last-used laser the way it connected before.
  * Quiet when it can't be reached (a note in the console, no error pop-up). */
 export async function autoConnect() {
@@ -530,7 +544,7 @@ async function silhouetteShapes(out: Output, s: AppState): Promise<[number, numb
 }
 
 /** Frame traces with the head's red dot (a gantry laser without a rotary on). */
-const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
+export const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
 
 /** Frame: trace the job's box or outline. `laserOff` (the AI assistant's frame) never turns the beam on, whatever
  * the laser's settings. */

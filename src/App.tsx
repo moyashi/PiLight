@@ -8,7 +8,7 @@ import { accelFromEvent, commandForKey, effectiveKeys, isWindows, oncePerPress, 
 import { runKey } from "./lib/runOnly";
 import { getState, inBackground, inTab, log, setState, tabOfSession, toast as showToast, useStore, type Tool } from "./lib/store";
 import {
-  copySelection, cutSelection, generateNow, refreshVariableText, initSeries, autosaveTick, offerRecovery, openWaitingFiles, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
+  copySelection, cutSelection, generateNow, refreshVariableText, initSeries, watchCutLine, autosaveTick, offerRecovery, openWaitingFiles, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
 } from "./lib/actions";
 import { DesignCanvas } from "./ui/DesignCanvas";
 import { LaserTabs } from "./ui/LaserTabs";
@@ -166,6 +166,7 @@ export default function App() {
     initLibrary();
     loadJobs();
     const unSeries = initSeries();
+    const unCut = watchCutLine();
     // the Virtual Laser window, when open, shows the tabs' virtual lasers
     const unSim = initSimLink(generateNow);
     systemFonts(); // read the installed fonts in the background, ready for the text tool
@@ -331,6 +332,7 @@ export default function App() {
       subs.forEach((p) => p.then((u) => u()));
       dd.then((u) => u());
       unSeries();
+      unCut();
       unEnd();
       unSim();
       unMcp();
