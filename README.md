@@ -58,6 +58,29 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 1.0.0
+
+- **Print & Cut, step by step:** seven steps take you from printing two marks with your artwork to cutting round it. PiLight adds
+  the cut line at the offset you choose, runs only that line, and puts your layers back when you're finished. With a jig you line up once and cut print after print.
+- **The laser's camera finds the marks:** PiLight looks for the printed marks in a photo of the bed, or you click them. This is how
+  Print & Cut works on lasers whose head PiLight can't move, such as the xTool P3, where it has cut a printed sheet.
+- **Material Test does more:** any setting can go on the rows or the columns, including Q-Pulse on lasers that have it. Choose Cut or
+  Engrave, pick your units, and have the whole test cut out as a card.
+- **Box Maker makes hexagonal boxes,** lets you set the number of fingers, and can put a hole in the lid. This is pro-d-e-v's work. Thank you!
+- **PiLight in Russian:** the whole app is translated, also by pro-d-e-v. Thank you!
+- **Red Dot button for galvo lasers:** it switches the red dot on and off from the Laser panel.
+- **Smooth dragging:** objects with thousands of outlines now follow the mouse instead of stuttering.
+- **Imports fit the work area:** a picture or drawing that is larger than the work area is scaled down to it, and PiLight says by how much.
+- **Better aligned on the xTool P3:** PiLight lowers the bed before a photo and waits until it stands still, so the photo matches where the laser cuts.
+- **Start again after Stop:** a GRBL laser that stays locked after Stop is unlocked again.
+- **18 more working lasers:** models from Acmer, Atomstack, Creality, Longer, Mecpow, Ortur and TwoTrees are marked as working, and so
+  is the ComMarker Omni XE with its 250 mm lens.
+- **Also:** PiLight asks about a leftover offset or scale on lasers that need no calibration. The laser test counts a step only after you've run
+  it. A WeCreat Lumos set up from a LightBurn file is a galvo laser instead of a gantry. Aliencell lasers get clearer messages when a job doesn't start.
+
+Not tried on a real machine yet: the Red Dot button, Q-Pulse in Material Test, hexagonal boxes, and Print & Cut with a camera on lasers other
+than the xTool P3. Stay at the machine, and start with a small job at low power.
+
 ### 0.34.0
 
 - **Pick a unit right at the field:** click the unit beside a speed or a length, such as mm/s, and choose another. It works in
