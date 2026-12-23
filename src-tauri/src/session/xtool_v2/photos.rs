@@ -44,6 +44,24 @@ impl XtoolV2 {
         }
     }
 
+    /// P3: opening the lid makes the laser lower its bed by itself (the user, 2026-12-23), so a photo taken as soon as the
+    /// lid is up could catch it on its way. Wait until it stands still, and say where: the photo lines up only at the
+    /// height the laser straightens it for.
+    fn wait_for_bed(&mut self, h: &Host, thickness: f64) {
+        let until = Instant::now() + Duration::from_secs(20);
+        let mut last: Option<f64> = None;
+        while Instant::now() < until {
+            let Ok((_, _, v)) = self.client.p3_coord() else { return };
+            if last.is_some_and(|l| (l - v).abs() < 0.05) {
+                h.console("info", format!("The bed is at {v:.1} mm for the photo; material height {thickness:.1} mm."));
+                return;
+            }
+            last = Some(v);
+            std::thread::sleep(Duration::from_millis(700));
+        }
+        h.console("info", "The bed was still moving when the photo was taken, so things in it may be off.".into());
+    }
+
     /// xTool P3: the camera is in the lid and only sees the bed with the lid open
     pub(super) fn photo_lid(&mut self, h: &Host, thickness: f64) -> Next {
         let res: Result<String, String> = if self.busy() { Err("The laser is busy; take the photo when it's idle.".into()) } else { Ok(String::new()) };
@@ -102,6 +120,9 @@ impl XtoolV2 {
                     }
                 };
                 prompt("done");
+            }
+            if res.is_ok() {
+                self.wait_for_bed(h, thickness);
             }
             let client = &mut self.client;
             let r = res.and_then(|_| {
