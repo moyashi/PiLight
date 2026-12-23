@@ -145,7 +145,7 @@ export async function findMarksInPhoto(anew = false) {
         setRun({ m1: f.m1, m2: f.m2, printed: true, aligned: null });
         return toast(tr("Found both marks. Check that the green circles 1 and 2 are on them in the photo."), "info", 7000);
       }
-    setState({ markPicking: 1 });
+    setState({ markPicking: 1, heightPicking: false });
     toast(why === "several"
       ? tr("More than one pair in the photo could be the marks. Click the middle of mark 1 in the photo, then mark 2.")
       : tr("PiLight couldn't find the marks in the photo by itself. Click the middle of mark 1 in the photo, then mark 2."), "info", 9000);
@@ -157,7 +157,7 @@ export async function findMarksInPhoto(anew = false) {
 /** The next click on the canvas says where this mark is in the photo. */
 export async function pickMarkInPhoto(which: 1 | 2) {
   try {
-    if (await photoOfPrint()) setState({ markPicking: which });
+    if (await photoOfPrint()) setState({ markPicking: which, heightPicking: false });
   } catch (e) {
     failed(e);
   }

@@ -25,10 +25,11 @@ import { canOutline, frameModeOn, nextFrameMode } from "../lib/frame";
 import { showConsoleMenu } from "./contextMenu";
 import { clearJobs, jobList, jobsCsv, onJobs, type JobRecord, type JobResult } from "../lib/jobLog";
 import { ask, save } from "@tauri-apps/plugin-dialog";
-import { canMeasureHeight, cancelHeightPick, measureMaterial, setMaterialHeight, setsOwnFocus, startHeightPick } from "../lib/actions";
+import { measureMaterial, setsOwnFocus, startHeightPick } from "../lib/actions";
 import { capsFor, linkCaps, rotaryRefused, holdsRedDot } from "../lib/caps";
 import { ownDriver } from "../lib/pidev/drivers";
 import { cancelSeries, hasVariableText } from "../lib/actions";
+import { MaterialHeightBox } from "./HeightBox";
 import { JogArrows, JogSteps } from "./JogPad";
 import { describe } from "../lib/series";
 import { useKeyTip } from "./keyTip";
@@ -374,30 +375,6 @@ export function MovePane() {
 }
 
 /** Job pane: where it starts, repeats, frame / start / pause / stop and progress. */
-/** Material height for lasers that focus themselves (xTool X1 …): typed in, or measured with the red dot. */
-function MaterialHeightBox() {
-  const height = useStore((s) => s.materialHeight);
-  const measuring = useStore((s) => s.measuring);
-  const picking = useStore((s) => s.heightPicking);
-  const hasMeasure = useStore((s) => canMeasureHeight(s));
-  const galvoMeasure = useStore((s) => capsFor(s.machine).measure === "center");
-  const canMeasure = useStore((s) => s.connected && linkCaps(s).tools && !s.progress?.running);
-  return (
-    <div className="material-height">
-      <div className="material-height-row">
-        <Num label={t("Height")} unit="mm" value={height} min={0} max={80} step={0.5} digits={1} onChange={setMaterialHeight}
-          hint={t("How thick the material is. The laser adjusts its focus for this thickness.")} />
-        {hasMeasure && (
-          <button className={picking ? "btn small primary" : "btn small"} disabled={!canMeasure || measuring} onClick={picking ? cancelHeightPick : startHeightPick}
-            title={picking ? t("Click on the design where the material should be measured (Esc or Measure again to cancel)") : galvoMeasure ? t("Measure the material and focus (at the center of the field)") : t("Measure the material with the laser's red dot: then click on the design where")}>
-            {t("Measure")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** A letter's outer edge, next to the ▭ and ⬠ of the other frames. */
 const OutlineIcon = () => (
   <svg className="outline-icon" viewBox="0 0 20 20" aria-hidden="true">

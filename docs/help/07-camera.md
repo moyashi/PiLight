@@ -162,7 +162,8 @@ an earlier step to go back to it.
 3. **Find the marks on the bed**: put the print on the bed. If the laser isn't connected, press **Connect to the Laser**.
    When it can't be reached, PiLight connects to the virtual laser instead and says so, so you can try the steps (nothing
    is really cut).
-   **With a camera**: set the material height if your laser asks for one, then press **Take Photo and Find Marks** (or
+   **With a camera**: if your laser focuses by the material's height (most newer xTool lasers do), the height is at the
+   top of this step: press **Measure** and click on the print, or type it. Then press **Take Photo and Find Marks** (or
    **Find in Photo** if you've taken one already). Green circles 1 and 2 show where PiLight found the marks: check that
    they're on the marks in the photo. If it can't find them, click the middle of mark 1 in the photo, then mark 2. Zoom in
    to click exactly. **Pick in Photo** lets you click one of them again, and **New Photo** looks again after you've moved

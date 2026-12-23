@@ -3,7 +3,7 @@
 // both needed meanwhile.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  addRegistrationMarks, alignToPrint, clearCutPreview, connectOrSimulate, cutLineSet, dotFrames, exportArtworkSvg, findMarksInPhoto, finishPrintAndCut, frameCutLine, goNearMark2, lastSpots, makeCutLine, markPrinted, nextPrint, pickMarkInPhoto, previewCutLine, recordMark, resetPrintAndCut, setJig,
+  addRegistrationMarks, alignToPrint, canMeasureHeight, clearCutPreview, connectOrSimulate, cutLineSet, dotFrames, exportArtworkSvg, findMarksInPhoto, finishPrintAndCut, frameCutLine, goNearMark2, lastSpots, makeCutLine, markPrinted, nextPrint, pickMarkInPhoto, previewCutLine, recordMark, resetPrintAndCut, setJig, setsOwnFocus,
   startCutLine, startsElsewhere, stopLaser, useLastSpots, useSelectedAsMarks,
 } from "../lib/actions";
 import { cameraReady, hasBedPhoto } from "../lib/cameraRuntime";
@@ -16,6 +16,7 @@ import { selectedItems, setState, useStore } from "../lib/store";
 import { fmtLen } from "../lib/units";
 import { CutLineSettings } from "./CutLineSettings";
 import { Num, Section, Segmented, Toggle } from "./fields";
+import { MaterialHeightBox } from "./HeightBox";
 import { JogArrows, JogSteps } from "./JogPad";
 
 export function PrintCutPane() {
@@ -123,7 +124,11 @@ function FindMarks() {
   const ready = useStore(cameraReady);
   const photo = useStore((s) => s.cameraFrameSeq >= 0 && hasBedPhoto());
   const picking = useStore((s) => s.markPicking);
-  const height = useStore((s) => capsFor(s.machine).ownFocus);
+  // these focus for the material's height, and their photo is lined up for it (the user, 2026-12-23)
+  const height = useStore((s) => setsOwnFocus(s) && (s.connected || hasBedPhoto()));
+  const measures = useStore((s) => canMeasureHeight(s));
+  const placing = useStore((s) => s.heightPicking);
+  const measuring = useStore((s) => s.measuring);
   const moves = useStore((s) => s.connected && s.machine?.motion !== "galvo" && !linkCaps(s).noJog);
   const byHead = moves || (hasPos && machine?.motion !== "galvo");
   const camera = photo || ready;
@@ -145,13 +150,19 @@ function FindMarks() {
   );
   return (
     <>
+      {height && (
+        <>
+          <div className="muted-text">{measures ? t("Measure the material first, or type its height. The laser focuses for it, and the photo lines up better.") : t("Type the material's height first. The laser focuses for it, and the photo lines up better.")}</div>
+          <MaterialHeightBox />
+          {measuring ? <div className="muted-text"><span className="spinner" />{t("Measuring…")}</div> : placing && <div className="warning">{t("Click on the print, where the laser should measure. Esc cancels.")}</div>}
+        </>
+      )}
       {camera && (
         <>
           <div className="muted-text">{t("Put the print flat on the bed and let PiLight find both marks in a photo. Don't move the print after that.")}</div>
-          {height && <div className="muted-text">{t("Set the material height first, so the photo lines up with the bed.")}</div>}
           <div className="row">
-            <button className={`btn small${run.m1 && run.m2 ? "" : " primary"}`} disabled={looking} onClick={() => void look(() => findMarksInPhoto())}>{looking ? <><span className="spinner" />{t("Looking…")}</> : photo ? t("Find in Photo") : t("Take Photo and Find Marks")}</button>
-            {photo && ready && <button className="btn small" disabled={looking} onClick={() => void look(() => findMarksInPhoto(true))} title={t("The print has been moved since: take a new photo and look for the marks in it")}>{t("New Photo")}</button>}
+            <button className={`btn small${run.m1 && run.m2 ? "" : " primary"}`} disabled={looking || measuring} onClick={() => void look(() => findMarksInPhoto())}>{looking ? <><span className="spinner" />{t("Looking…")}</> : photo ? t("Find in Photo") : t("Take Photo and Find Marks")}</button>
+            {photo && ready && <button className="btn small" disabled={looking || measuring} onClick={() => void look(() => findMarksInPhoto(true))} title={t("The print has been moved since: take a new photo and look for the marks in it")}>{t("New Photo")}</button>}
           </div>
           {picking > 0 && <div className="warning">{picking === 1 ? t("Click the middle of mark 1 in the photo. Esc cancels.") : t("Click the middle of mark 2 in the photo. Esc cancels.")}</div>}
         </>

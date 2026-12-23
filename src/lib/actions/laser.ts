@@ -942,7 +942,7 @@ export function startHeightPick() {
   if (!s.machine || !s.connected || !linkCaps(s).tools) return toast(t("Connect to the laser over the network first."), "error");
   // a galvo (F2 Ultra) measures at the field's center: no target to place
   if (capsFor(s.machine).measure === "center") return void measureMaterial();
-  setState({ heightPicking: true });
+  setState({ heightPicking: true, markPicking: 0 });
 }
 
 export const cancelHeightPick = () => setState({ heightPicking: false });

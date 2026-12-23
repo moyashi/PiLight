@@ -237,10 +237,12 @@ export async function refreshXtoolField(): Promise<string> {
   // up to 2 minutes for the lid to be opened (P3), then the photo itself
   const result = once<XtoolPhoto>((f) => events.photo((p) => { if (p.camera === "field") f(p); }), 200_000, { camera: "field", path: null, error: tr("The laser didn't send a photo (timed out)."), blobs: [] });
   // the P3 straightens its photo for the material's thickness
-  await api.xtoolCameraSnap(getState().session, "main", getState().materialHeight || 0);
+  const height = getState().materialHeight || 0;
+  await api.xtoolCameraSnap(getState().session, "main", height);
   const r = await result;
   if (!r.path) throw new Error(r.error ?? tr("No photo."));
   const img = await decodePhoto(r.path);
+  heightAt.set(img, height);
   const ppm = img.naturalWidth / m.bedW; // the photo covers the field exactly
   const old = getState().cameraCalibs[m.id];
   const calib: CameraCalib = {
@@ -429,6 +431,8 @@ export function bedPicture(): BedPicture | null {
   return brightness(warpToBed(frame, c, m.bedW, m.bedH, ppm), ppm);
 }
 
+/** the material height each of the laser's own photos was taken for */
+const heightAt = new WeakMap<HTMLElement, number>();
 /** photos of a print that has been taken off the bed since (Print & Cut's Next Print) */
 const before = new WeakSet<HTMLElement>();
 /** What's on the bed changes now: the photo doesn't show it any more. */
@@ -440,7 +444,10 @@ export function photoIsOld() {
 /** There's a photo that shows what's on this laser's bed (each new one is drawn: `cameraFrameSeq`). */
 export function hasBedPhoto(): boolean {
   const el = overlay && currentCalib() ? sourceElement() : null;
-  return !!el && !before.has(el);
+  if (!el || before.has(el)) return false;
+  // the P3 straightens each photo for the material height: measured since, the old one is a little off
+  const at = heightAt.get(el), s = getState();
+  return at == null || Math.abs(at - s.materialHeight) < 0.2 || s.machine?.options?.camera !== "lidOpen";
 }
 
 /** A photo can be taken now: by the laser's own camera over the network, or by a camera over the bed that's lined up. */
