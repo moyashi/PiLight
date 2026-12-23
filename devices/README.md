@@ -112,7 +112,8 @@ same laser as before, for every power. Where the data came from:
   pulse width to a UV source on a BSL card: how it's sent hasn't been recorded. Lenses as the Omni 1's (150 mm reaches
   165, 70 mm reaches 80).
 - The Omni XE is the open-frame Omni X with the same laser (the user, 2026-12-22; dealers' comparisons say so too), so it
-  has its own copy of the Omni X's settings, lenses and materials. Not tried on a real one.
+  has its own copy of the Omni X's settings, lenses and materials. An owner confirmed it with the 250 mm
+  lens, mirrors included (PiLight#154, 2026-12-22); the 70 and 150 mm lenses haven't been tried.
 - Lens sizes are not all confirmed. Field calibration (Device Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 

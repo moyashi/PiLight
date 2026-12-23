@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.commarker.omni-xe",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "ComMarker",
   "model": "Omni XE",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "The open-frame Omni X: a UV galvo with a fixed-power source (speed and frequency set the mark), on a BSL card. Settings from ComMarker's manual; not yet tried with PiLight on a real one.",
+  "about": "The open-frame Omni X: a UV galvo with a fixed-power source (speed and frequency set the mark), on a BSL card. Settings from ComMarker's manual. The 250 mm lens is confirmed by an owner.",
   "laser": {
     "kind": "uv",
     "motion": "galvo",
@@ -75,6 +75,7 @@
     {
       "id": "250",
       "label": "250 mm lens",
+      "verified": true,
       "set": {
         "laser.workArea": {
           "x": 250,
