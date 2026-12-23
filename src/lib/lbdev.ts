@@ -1,6 +1,7 @@
 // Read a LightBurn device file (.lbdev, JSON with a "DeviceList") into PiLight
 // laser settings. Pure functions, so they can be tested in node.
 import { t } from "./i18n";
+import { knownFactsByName } from "./knownLasers";
 import type { Controller, GcodeBlocks, Machine } from "./types";
 
 export interface LbDevice {
@@ -147,6 +148,8 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   // power, when the name says (e.g. "Aliencell X1 20W")
   const watts = /(\d+(?:\.\d+)?)\s*w(?:att)?s?\b/i.exec(name);
   if (watts) patch.watts = +watts[1];
+  // what the file leaves out and PiLight knows from the name (the kind of laser, mirrors instead of a gantry)
+  Object.assign(patch, knownFactsByName(name));
   if (d.EnableProcessOffset === true) notes.push(t("Its laser / pointer offset isn't carried over."));
   if (d.ReverseIntervalCompensation === true && Array.isArray(d.ReverseIntervals) && d.ReverseIntervals.length)
     notes.push(t("Its scan offset table (lining up back-and-forth engraving) isn't used yet."));

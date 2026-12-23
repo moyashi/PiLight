@@ -298,6 +298,11 @@ ok(heldToRanges([makeLayer(0, { frequencyKhz: 99999 })], diode).held.length === 
   ok(ruida.patch.origin === "rearRight" && ruida.patch.controller === "ruida" && !ruida.notes.some((n) => n.includes("origin")), `Ruida mirror X + Y → rear right (${ruida.patch.origin})`);
   const [bsl] = parseLbdev(JSON.stringify({ DeviceList: [{ DisplayName: "B", Name: "BSL Galvo", Width: 110, Height: 110 }] }));
   ok(bsl.found.includes("controller: BSL galvo"), `BSL import label (${bsl.found[0]})`);
+  // WeCreat's Lumos moves the beam with mirrors but takes G-code: its LightBurn file looks like a diode gantry's (2026-12-23)
+  const lumos = (name: string) => parseLbdev(JSON.stringify({ DeviceList: [{ DisplayName: name, Name: "Custom GCode", Type: "Serial", Width: 116, Height: 116, MirrorY: true, Settings: { BaudRate: 1000000 } }] }))[0].patch;
+  const fiber = lumos("WeCreat Lumos Fiber 50W");
+  ok(fiber.kind === "fiber" && fiber.motion === "galvo" && fiber.watts === 50 && fiber.origin === "rearLeft" && fiber.baud === 1000000 && fiber.controller === "grbl", `a Lumos Fiber from a LightBurn file is a fiber galvo (${JSON.stringify(fiber)})`);
+  ok(lumos("WeCreat Lumos (3)").motion === "galvo" && lumos("WeCreat Lumos (3)").kind === undefined && lumos("WeCreat Vision").motion === undefined, "the other Lumos is a galvo too, a Vision isn't");
 }
 
 // ---- the editor's "Start from scratch": a blank device on every driver and laser kind is valid once named
