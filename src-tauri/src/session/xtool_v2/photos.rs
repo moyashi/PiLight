@@ -26,9 +26,28 @@ fn field_msg(h: &Host, res: Result<String, String>, ok_text: &str) -> PhotoMsg {
 }
 
 impl XtoolV2 {
+    /// P3: its photo is straightened for the bed near the bottom, as Studio takes it. Lower the bed if Measure or a
+    /// job left it up, and remember where it was. No photo if it can't: it would show things in the wrong place.
+    fn lower_for_photo(&mut self, h: &Host) -> Result<(), String> {
+        use pilight_core::xtool_p3 as p3;
+        let (_, _, v) = self.client.p3_coord()?;
+        let Some(to) = p3::photo_lift(v) else { return Ok(()) };
+        h.console("info", format!("Lowering the bed for the photo (from {v:.1} to {to:.0} mm; the laser stays off)…"));
+        let there = self.client.p3_lift_to(to).and_then(|_| self.client.p3_coord());
+        match there {
+            Ok((_, _, now)) if now <= to + 1.0 => {
+                self.lift_before_photo = Some(v);
+                Ok(())
+            }
+            Ok((_, _, now)) => Err(format!("The bed didn't go down for the photo (it's at {now:.1} mm). Close the lid and take the photo again; PiLight says when to open it.")),
+            Err(e) => Err(format!("The bed couldn't be lowered for the photo: {e}. Close the lid and take the photo again; PiLight says when to open it.")),
+        }
+    }
+
     /// xTool P3: the camera is in the lid and only sees the bed with the lid open
     pub(super) fn photo_lid(&mut self, h: &Host, thickness: f64) -> Next {
         let res: Result<String, String> = if self.busy() { Err("The laser is busy; take the photo when it's idle.".into()) } else { Ok(String::new()) };
+        let res = res.and_then(|ok| self.lower_for_photo(h).map(|_| ok));
         // The P3 only says when the lid moves, so at first PiLight doesn't know: it just tries,
         // and asks for the lid only if it saw it closed, or the camera refuses.
         let mut tries = 0;
