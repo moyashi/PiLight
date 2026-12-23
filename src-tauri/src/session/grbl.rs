@@ -332,18 +332,22 @@ impl<R: Runtime> Session<R> for Grbl {
         if let (Some(limit), Some(front)) = (flow.ok_timeout, self.inflight.front()) {
             if front.2.elapsed() > limit {
                 let in_job = front.1.is_some();
+                let front_line = front.1.and_then(|i| self.job.get(i).cloned());
                 self.inflight.clear();
                 self.helps_asked = 0;
                 if in_job && self.prog.running {
                     self.job.clear();
                     self.prog.running = false;
                     crate::session::emit(&app, "laser-progress", self.prog.clone());
+                    // only the D-series can run its jobs over Wi-Fi instead (the S1 can't)
+                    let wifi = if self.machine.family == "xtool-d" { " Try it over Wi-Fi." } else { "" };
                     h.console(
                         "error",
                         format!(
-                            "No reply from the machine for {:.0} s after line {} — job stopped for safety. This machine may not acknowledge G-code over USB; try Wi-Fi, and please keep this console log.",
+                            "The laser didn't answer line {} of the job ({}) within {:.0} s, so PiLight stopped the job.{wifi} Please copy this Console text and send it with Help ▸ Report a Problem…",
+                            self.prog.sent,
+                            front_line.unwrap_or_default(),
                             limit.as_secs_f64(),
-                            self.prog.sent
                         ),
                     );
                 } else {

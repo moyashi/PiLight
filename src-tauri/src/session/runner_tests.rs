@@ -595,3 +595,23 @@ fn an_xtool_usb_job_ends_when_the_laser_says_so() {
     tx.send(Cmd::Disconnect).unwrap();
     t.join().unwrap();
 }
+
+/// A laser that never answers a job's line: the job stops, saying which line, and only the D-series is pointed to Wi-Fi.
+#[test]
+fn an_unanswered_job_line_stops_the_job_and_says_which() {
+    for (family, wifi) in [("xtool-s1", false), ("xtool-d", true)] {
+        let app = tauri::test::mock_app();
+        let h = app.handle().clone();
+        let log = record(&h, &["laser-console"]);
+        let link: Box<dyn Link> = Box::new(Scripted { sent: Default::default(), says: Default::default() });
+        let (tx, rx) = channel();
+        let machine = Machine { family: family.into(), ..Default::default() };
+        let flow = Flow { ok_timeout: Some(Duration::from_millis(200)), ..Flow::careful() };
+        let t = std::thread::spawn(move || run_grbl(h, link, machine, rx, flow));
+        tx.send(Cmd::Job(vec!["G1 X10 F600".into(), "G1 X20".into()])).unwrap();
+        assert!(wait_for(&log, |ev| console_has(ev, "didn't answer line 1 of the job (G1 X10 F600)")), "{:?}", log.lock().unwrap());
+        assert_eq!(console_has(&log.lock().unwrap(), "Wi-Fi"), wifi, "{family}");
+        tx.send(Cmd::Disconnect).unwrap();
+        t.join().unwrap();
+    }
+}

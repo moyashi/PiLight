@@ -773,7 +773,7 @@ function RotaryLineTab({ m }: { m: Machine }) {
     if (framing) return stopLaser();
     try {
       await api.frameXtoolV2(getState().session, rotaryLine(m), flat(m), 0);
-      setState({ framing: true });
+      setState({ framing: true, dotOn: false });
       setSeen(true);
     } catch (e) {
       toast(String(e), "error");

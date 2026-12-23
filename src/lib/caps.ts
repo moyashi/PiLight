@@ -170,6 +170,10 @@ export function rotaryRefused(s: { connKind?: string | null; machine?: Machine |
 /** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Device Settings ▸ Advanced. */
 export const galvoCard = (m: Machine) => m.motion === "galvo" && capsFor(m).galvoCard;
 
+/** Lasers PiLight can hold the red dot still on: a galvo card's, lit as it frames. Not a UV laser on a JCZ card: on some of
+ *  those the frame light is the beam itself at low power, which could mark one spot. */
+export const holdsRedDot = (m: Machine) => galvoCard(m) && !(m.controller === "bjjcz" && m.kind === "uv");
+
 /** Whether PiLight can calibrate the laser itself (lens, size, position): what its profile says (`features.calibration`),
  *  else its driver. A camera to line up and the rotary are apart from this (the user, 2026-12-22). */
 export const canCalibrate = (m: Machine) => deviceModelOf(m)?.device?.calibration ?? !driverCaps(m).selfCalibrated;

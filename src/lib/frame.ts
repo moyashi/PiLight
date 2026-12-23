@@ -19,6 +19,15 @@ export function nextFrameMode(mode: FrameMode, m: Pick<Machine, "motion"> | null
   return all[(all.indexOf(frameModeOn(mode, m)) + 1) % all.length];
 }
 
+/** The red dot held at the middle of the field (the user, 2026-12-23): the cards light it only while they trace, so it's a frame
+ *  too small to see as one, traced slowly so the card isn't flooded with moves. Flat: the field's middle, whatever a rotary is set to. */
+export function redDotFrame(m: Machine): { path: [number, number][]; machine: Machine } {
+  const r = 0.1, x = m.bedW / 2, y = m.bedH / 2;
+  const machine: Machine = { ...m, rotary: { ...m.rotary, enabled: false } };
+  if (m.galvo) machine.galvo = { ...m.galvo, frameSpeed: 50 };
+  return { path: [[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r, y]], machine };
+}
+
 /** An outline frame as G-code (galvos that take it, and the Virtual Laser): each shape reached with G0 and the beam
  *  off, whatever the frame's power. `shapes` are machine coordinates, `feed` mm/min. */
 export function shapeMoves(shapes: [number, number][][], feed: number, m: Machine, laserOn: boolean): string[] {

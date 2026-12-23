@@ -5,7 +5,7 @@ import { expandSubLayers, fullName } from "../subLayers";
 import { pageSendsFor } from "../deviceTabs";
 import { fmtLen } from "../units";
 import { designName } from "../projectName";
-import { capsFor, linkCaps, measureHow, rotaryRefused } from "../caps";
+import { capsFor, holdsRedDot, linkCaps, measureHow, rotaryRefused } from "../caps";
 import { openSimWindow } from "../simLink";
 import { patchMachine } from "../machineSettings";
 import { connectionOf, linkOf, realLink, simulating } from "../connKinds";
@@ -21,7 +21,7 @@ import { sound } from "../eventSounds";
 import { onStart } from "../series";
 import type { ConsoleMsg, Machine, Output } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
-import { frameEnd, frameModeOn, frameMoves, galvoRotaryLoop, galvoRotaryShapes, shapeMoves } from "../frame";
+import { frameEnd, frameModeOn, frameMoves, galvoRotaryLoop, galvoRotaryShapes, redDotFrame, shapeMoves } from "../frame";
 import { isGrbl } from "../macros";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
@@ -442,12 +442,7 @@ async function startJobNow() {
     return toast(t("Start From is set to Current position, but the laser hasn't reported where the head is yet."), "error");
   // a frame still running (galvos loop theirs until stopped) is stopped first, and the job waits for the laser to
   // stop (the user, 2026-12-11). Not through stopLaser: that also ends a series and logs a stopped job.
-  if (s.framing) {
-    setState({ framing: false, simFrame: null });
-    await api.stopJob(s.session).catch(() => {});
-    for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
-    if (getState().status?.state === "Run") return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
-  }
+  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
   if (stopped()) return;
   if (!(await heightReady())) return;
   if (hasVariableText()) await refreshVariableText(); // dates / times are "now"
@@ -514,6 +509,33 @@ async function startJobNow() {
   if (hasVariableText(doc)) await advanceVars();
 }
 
+/** Stop a looping frame and wait for the laser to be done with it; false if it's still going. */
+async function endFrame(session: number): Promise<boolean> {
+  setState({ framing: false, simFrame: null });
+  await api.stopJob(session).catch(() => {});
+  for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
+  return getState().status?.state !== "Run";
+}
+
+/** Hold the red dot at the middle of the field, until it's pressed again, Stop, Frame or Start (the user, 2026-12-23). */
+export const showRedDot = () => holdTab(async () => {
+  const s = getState(), m = s.machine;
+  if (!s.connected || !m) return toast(t("Connect to the device first."), "error");
+  if (!holdsRedDot(m) || (s.connKind !== "usb-galvo" && !simulating(s))) return;
+  if (starting || s.upload || (s.progress?.running && !s.framing)) return toast(t("The laser is still running a job. Stop it or wait for it to finish."), "info");
+  const before = stops;
+  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
+  if (stops !== before) return;
+  const { path, machine } = redDotFrame(m);
+  if (simulating(s)) {
+    openSimWindow().catch(() => {});
+    return setState({ simFrame: { shapes: [path], loops: true }, framing: true, dotOn: true });
+  }
+  await api.frameXtoolV2(s.session, path, machine, 0)
+    .then(() => setState({ framing: true, dotOn: true }))
+    .catch((e) => toast(String(e), "error"));
+});
+
 /** What Frame traces: the job, plus tool layers (never burned, but framed: guides and jigs show where the
  * work goes). With output-on tool layers the frame is planned from a copy where they're plain line layers, marked as
  * guides so the job is still placed by what burns. */
@@ -559,12 +581,15 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   const busy = () => starting || !!getState().upload || !!getState().progress?.running;
   const BUSY = t("The laser is running a job. Frame when it's done, or stop it first.");
   if (busy()) return toast(BUSY, "info");
-  if (s.framing) return; // already tracing
+  if (s.framing && !s.dotOn) return; // already tracing
   if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   if (noneSelected()) return;
   const before = stops;
+  // the red dot is on: the frame takes over from it
+  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
+  if (stops !== before) return;
   setState({ runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;
@@ -588,7 +613,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     // a galvo card's goes on until Stop, as on the laser; one that takes G-code traces it once
     const loops = m.motion === "galvo" && !capsFor(m).gcodeJobs;
     openSimWindow().catch(() => {});
-    setState({ simFrame: { shapes: shapes ?? [[...round, round[0]]], loops }, ...(loops ? { framing: true } : {}) });
+    setState({ simFrame: { shapes: shapes ?? [[...round, round[0]]], loops }, ...(loops ? { framing: true, dotOn: false } : {}) });
     if (loops) return;
   }
   if (linkCaps(s).plannedJob) {
@@ -608,7 +633,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
       ? api.frameShapes(s.session, galvoRotaryShapes(shapes, m), placedMachine(m), s.materialHeight)
       : api.frameXtoolV2(s.session, [...loop, loop[0]], placedMachine(m), s.materialHeight);
     return sent
-      .then(() => { if (loops) setState({ framing: true }); })
+      .then(() => { if (loops) setState({ framing: true, dotOn: false }); })
       .catch((e) => toast(String(e), "error"));
   }
   const tm = (x: number, y: number) => {

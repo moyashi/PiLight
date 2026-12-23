@@ -104,6 +104,10 @@ everything (**⬠**) or the **outline** (a letter's outline), the outer edge of 
 round or odd-shaped job as it is, and text letter by letter. On most lasers the red pointer stays lit as it goes from one
 shape to the next, so you may see faint lines between them.
 
+**Red Dot**, under **Start**, holds the red dot still at the center of the field, so you can line up the material with it.
+Press it again, or **Stop**, to turn it off; **Frame** and **Start** turn it off by themselves. UV lasers on a JCZ (EZCAD)
+card don't have the button, because on some of them the light that frames is the laser itself.
+
 If the red frame and the burn don't line up, align them in **Tools ▸ Calibrate Laser… ▸ Red dot** (see
 [Red dot](10-calibration.md#red-dot)).
 

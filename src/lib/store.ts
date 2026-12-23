@@ -91,6 +91,8 @@ export interface AppState {
   frameMode: FrameMode;
   /** a frame that loops until stopped is running (galvo lasers): the Frame button reads "Framing…" and stops it */
   framing: boolean;
+  /** what's framing is the red dot held at the center (`showRedDot`), not the job; only counts while `framing` */
+  dotOn: boolean;
   /** the frame this tab's simulated laser traces, for the Virtual Laser window to draw */
   simFrame: SimFrame | null;
   /** where the head was when the last job or frame was sent (Start From: Current position puts the job there): the
@@ -357,6 +359,7 @@ let state: AppState = {
   outputKey: "",
   frameMode: "box",
   framing: false,
+  dotOn: false,
   simFrame: null,
   runFrom: null,
   paused: false,
@@ -659,7 +662,7 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "selectedOnly", "outputKey", "frameMode", "framing", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
+  "selectedOnly", "outputKey", "frameMode", "framing", "dotOn", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "printCut", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];

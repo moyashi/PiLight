@@ -5,7 +5,7 @@ import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
 import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
-import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, jogZ, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
+import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, jogZ, pauseResume, rotaryJog, showRedDot, startJob, stopLaser } from "../lib/actions";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
 import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
@@ -26,7 +26,7 @@ import { showConsoleMenu } from "./contextMenu";
 import { clearJobs, jobList, jobsCsv, onJobs, type JobRecord, type JobResult } from "../lib/jobLog";
 import { ask, save } from "@tauri-apps/plugin-dialog";
 import { canMeasureHeight, cancelHeightPick, measureMaterial, setMaterialHeight, setsOwnFocus, startHeightPick } from "../lib/actions";
-import { capsFor, linkCaps, rotaryRefused } from "../lib/caps";
+import { capsFor, linkCaps, rotaryRefused, holdsRedDot } from "../lib/caps";
 import { ownDriver } from "../lib/pidev/drivers";
 import { cancelSeries, hasVariableText } from "../lib/actions";
 import { JogArrows, JogSteps } from "./JogPad";
@@ -410,7 +410,9 @@ export function JobPane() {
   const connected = useStore((s) => s.connected);
   const progress = useStore((s) => s.progress);
   const frameMode = useStore((s) => frameModeOn(s.frameMode, s.machine));
-  const framing = useStore((s) => s.framing);
+  const looping = useStore((s) => s.framing);
+  const dotOn = useStore((s) => s.framing && s.dotOn);
+  const framing = looping && !dotOn;
   const hasVar = useStore((s) => hasVariableText(s.doc));
   const paused = useStore((s) => s.paused);
   // USB galvo cards: Stop only
@@ -430,6 +432,7 @@ export function JobPane() {
   const toFile = useStore((s) => s.connKind === "file" && !s.connected);
   const sim = useStore(simulating);
   const noFrame = !!machine && capsFor(machine).noFrame && !sim;
+  const redDot = !!machine && holdsRedDot(machine);
   return (
       <Section>
         <div className="job-estimate" title={t("How long the job should take on this machine, from its speeds and acceleration")}>
@@ -459,7 +462,7 @@ export function JobPane() {
             {/* a looping frame: the same button stops it (Stop works too) */}
             <button
               className={`btn${framing ? " on" : ""}`}
-              disabled={!connected || noFrame || (running && !framing)}
+              disabled={!connected || noFrame || (running && !looping)}
               onClick={framing ? stopLaser : () => frameJob()}
               title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : frameMode === "band" ? t("Trace a rubber band stretched round everything that burns") : t("Trace the job's bounding box")}
             >
@@ -486,10 +489,19 @@ export function JobPane() {
             Pause, Stop (the user, 2026-12-08: Focus wedged in there looked messy) */}
         {!toFile && (
           <CameraRow
-            focus={autoFocus && (
-              <button className="btn" disabled={!connected || running || focusing} onClick={focusLaser} title={t("Set the head to the best height for the material under the left red dot (laser off)")}>
-                {focusing ? <><span className="spinner" />{t("Focusing…")}</> : t("Focus")}
-              </button>
+            focus={(autoFocus || redDot) && (
+              <>
+                {autoFocus && (
+                  <button className="btn" disabled={!connected || running || focusing} onClick={focusLaser} title={t("Set the head to the best height for the material under the left red dot (laser off)")}>
+                    {focusing ? <><span className="spinner" />{t("Focusing…")}</> : t("Focus")}
+                  </button>
+                )}
+                {redDot && (
+                  <button className={`btn${dotOn ? " on" : ""}`} disabled={!connected || focusing || (running && !looping)} onClick={dotOn ? stopLaser : () => void showRedDot()} title={dotOn ? t("Turn the red dot off") : t("Hold the red dot at the center of the field, to line the material up (laser off)")}>
+                    {t("Red Dot")}
+                  </button>
+                )}
+              </>
             )}
           />
         )}

@@ -1010,6 +1010,23 @@ mod tests {
         assert_eq!(burn, to_units(&f, &m, (65.0, 65.0)));
     }
 
+    /// The red dot held at the center is a frame 0.2 mm across (redDotFrame, frame.ts): it must still give the card moves, or
+    /// filling its lists would never end.
+    #[test]
+    fn a_dot_sized_frame_still_moves() {
+        for bed in [70.0, 110.0, 300.0] {
+            let mut m = omni();
+            (m.bed_w, m.bed_h, m.galvo.frame_speed) = (bed, bed, 50.0);
+            let c = bed / 2.0;
+            let dot = vec![(c - 0.1, c), (c, c - 0.1), (c + 0.1, c), (c, c + 0.1), (c - 0.1, c)];
+            let mut l = frame_header(&m);
+            let before = l.cmds.len();
+            frame_loops(&mut l, &[dot.clone()], &m, (CENTRE, CENTRE), 40);
+            assert!(l.cmds.len() - before >= 160, "{bed} mm: {}", l.cmds.len() - before);
+            assert!(crate::bsl::encode_frame(&[dot], &m, 4).moves.len() >= 16);
+        }
+    }
+
     #[test]
     fn a_layer_can_bring_its_own_delays() {
         let m = omni();
