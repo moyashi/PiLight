@@ -7,11 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { getState, setState, switchPage, toast, useStore } from "../lib/store";
 import { patchMachine } from "../lib/machineSettings";
 import { addTestToProject, closeTestPage, frameJob, openTestPage, showTest, startJob, stopLaser, type TestPageRef, type TestPlace } from "../lib/actions";
-import { axisValues, defaultAxis, fmtValue, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
+import { defaultAxis, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
 import { fmtTime } from "./LaserPanel";
 import type { Layer, LayerMode } from "../lib/types";
 import { entryLabel, libraryType, settingsToApply, suitsLaser } from "../lib/library";
-import { Num, PopSelect, Segmented, Select, Toggle, useSpeedUnit } from "./fields";
+import { Num, PopSelect, Segmented, Select, Toggle, useLengthUnit, useSpeedUnit } from "./fields";
 import { fmtLenU, fmtSizeU } from "../lib/units";
 import { workArea } from "../lib/workArea";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
@@ -43,7 +43,7 @@ const FIELD: Record<TestParam, string> = { speed: "speed", power: "power", inter
 
 function AxisFields({ title, axis, onChange, exclude, galvo, ir, khz, shows }: { title: string; axis: Axis; onChange: (a: Axis) => void; exclude: TestParam; galvo: boolean; ir: boolean; khz: { min?: number; max?: number }; shows: (p: TestParam) => boolean }) {
   const info = PARAM_INFO[axis.param];
-  const su = useSpeedUnit();
+  const pick = axis.param === "speed" ? "layer.speed" : axis.param === "interval" ? "layer.interval" : undefined;
   const params = (Object.keys(PARAM_INFO) as TestParam[]).filter((p) => p !== exclude && shows(p));
   const unit = info.unit === "mm" ? "mm" : info.unit === "mm/s" ? "mm/s" : undefined;
   // a frequency the laser doesn't take would be burned at its limit, and the card would show the wrong number
@@ -53,22 +53,17 @@ function AxisFields({ title, axis, onChange, exclude, galvo, ir, khz, shows }: {
       <div className="mini-title">{title}</div>
       <Select<TestParam> label={t("Setting")} value={axis.param} onChange={(p) => onChange(defaultAxis(p, galvo, ir, khz))} options={params.map((p) => [p, PARAM_INFO[p].label])} />
       <div className="grid3">
-        <Num label={t("From")} unit={unit} value={axis.from} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(from) => onChange({ ...axis, from })} />
-        <Num label={t("To")} unit={unit} value={axis.to} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(to) => onChange({ ...axis, to })} />
+        <Num label={t("From")} unit={unit} pick={pick} value={axis.from} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(from) => onChange({ ...axis, from })} />
+        <Num label={t("To")} unit={unit} pick={pick} value={axis.to} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(to) => onChange({ ...axis, to })} />
         <Num label={t("Count")} value={axis.count} min={1} max={20} step={1} onChange={(count) => onChange({ ...axis, count: Math.round(count) })} />
       </div>
-      {(() => {
-        // one line whatever the count, so the dialog keeps its size (the user, 2026-12-08); all of them on hover
-        const text = axisValues(axis).map((v) => fmtValue(axis.param, v, su)).join(" · ") + (info.unit === "mm/s" ? ` ${su}` : info.unit && !["%", "×"].includes(info.unit) ? ` ${info.unit}` : "");
-        return <div className="muted-text test-values" title={text}>{text}</div>;
-      })()}
       {isKhz && khz.min !== undefined && khz.max !== undefined && <div className="muted-text test-values">{t("This laser takes {min}–{max} kHz", { min: khz.min, max: khz.max })}</div>}
     </div>
   );
 }
 
 /** The test as it might come out: the squares shaded by how much each one's settings put in (`testShades`), on a
- *  light "material", with the labels that will be engraved. Line tests show the squares' outlines. */
+ *  light "material", with the labels that will be engraved. Cut tests show the squares' outlines. */
 function TestPreview({ spec, plan }: { spec: TestSpec; plan: ReturnType<typeof planTest> }) {
   const shades = testShades(plan.cells, spec.mode);
   const h = spec.labelSize;
@@ -130,8 +125,8 @@ function CutOut({ cut, source, sources, onChange }: { cut: TestCut; source: stri
         </div>
       )}
       <div className="grid3">
-        <Num label={t("Margin")} unit="mm" value={cut.margin} min={0.5} step={1} onChange={(margin) => onChange({ ...cut, margin })} hint={t("Space between the test and the cut")} />
-        <Num label={t("Speed")} unit="mm/s" value={v.speed ?? 10} min={Math.max(0.1, speed.min ?? 0)} max={speed.max} step={speed.step ?? 1} onChange={(x) => up({ speed: x })} />
+        <Num label={t("Margin")} unit="mm" pick="test.size" value={cut.margin} min={0.5} step={1} onChange={(margin) => onChange({ ...cut, margin })} hint={t("Space between the test and the cut")} />
+        <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={v.speed ?? 10} min={Math.max(0.1, speed.min ?? 0)} max={speed.max} step={speed.step ?? 1} onChange={(x) => up({ speed: x })} />
         {has("power") && <Num label={t("Power")} unit="%" value={v.powerMax ?? 80} min={power.min ?? 0} max={power.max ?? 100} step={power.step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
         <Num label={t("Passes")} value={v.passes ?? 1} min={1} max={100} step={1} onChange={(x) => up({ passes: Math.round(x) })} />
         {has("frequency") && <Num label={t("Frequency")} unit="kHz" value={v.frequencyKhz ?? 30} min={freq.min ?? 1} max={freq.max} step={freq.step ?? 5} onChange={(frequencyKhz) => up({ frequencyKhz })} />}
@@ -143,7 +138,7 @@ function CutOut({ cut, source, sources, onChange }: { cut: TestCut; source: stri
 
 export function MaterialTestDialog() {
   const open = useStore((s) => s.materialTestOpen);
-  const su = useSpeedUnit();
+  const su = useSpeedUnit("layer.speed"), lu = useLengthUnit("layer.interval");
   const units = useStore((s) => s.units);
   const machine = useStore((s) => s.machine);
   const galvo = machine?.motion === "galvo";
@@ -191,7 +186,7 @@ export function MaterialTestDialog() {
     const ref = page.current;
     const tm = setTimeout(() => showTest(ref, spec, place), 120);
     return () => clearTimeout(tm);
-  }, [open, spec, place, su]);
+  }, [open, spec, place, su, lu]);
   if (!open) return null;
   const set = (p: Partial<TestSpec>) => setSpec((o) => (remembered[kind] = { ...o, ...p }));
   const close = () => {
@@ -207,7 +202,7 @@ export function MaterialTestDialog() {
     setState({ materialTestOpen: false });
     await addTestToProject(ref, spec, place);
   };
-  const plan = planTest(spec, su);
+  const plan = planTest(spec, su, lu);
   const varied = new Set([spec.rows.param, spec.cols.param]);
   // what burns, labels included, has to fit (the squares alone can fit while the labels run off)
   const area = workArea(machine);
@@ -254,8 +249,8 @@ export function MaterialTestDialog() {
           />
           {place.at === "position" && (
             <div className="grid2">
-              <Num label="X" unit="mm" value={place.x} min={0} max={area.w} step={1} onChange={(x) => setPlace({ ...place, x: Math.min(area.w, Math.max(0, x)) })} />
-              <Num label="Y" unit="mm" value={place.y} min={0} max={area.h} step={1} onChange={(y) => setPlace({ ...place, y: Math.min(area.h, Math.max(0, y)) })} />
+              <Num label="X" unit="mm" pick="test.place" value={place.x} min={0} max={area.w} step={1} onChange={(x) => setPlace({ ...place, x: Math.min(area.w, Math.max(0, x)) })} />
+              <Num label="Y" unit="mm" pick="test.place" value={place.y} min={0} max={area.h} step={1} onChange={(y) => setPlace({ ...place, y: Math.min(area.h, Math.max(0, y)) })} />
             </div>
           )}
           {place.at === "position" && <div className="muted-text test-note">{t("The test's lower-left corner, from the lower-left corner of the work area, as on the rulers.")}</div>}
@@ -291,11 +286,11 @@ export function MaterialTestDialog() {
             )}
           </div>
           <div className="grid2">
-            <AxisFields title={t("Down the rows")} axis={spec.rows} exclude={spec.cols.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(rows) => set({ rows })} />
-            <AxisFields title={t("Across the columns")} axis={spec.cols} exclude={spec.rows.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(cols) => set({ cols })} />
+            <AxisFields title={t("Vertical/Rows")} axis={spec.rows} exclude={spec.cols.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(rows) => set({ rows })} />
+            <AxisFields title={t("Horizontal/Columns")} axis={spec.cols} exclude={spec.rows.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(cols) => set({ cols })} />
           </div>
-          <div className="mini-title">{t("Everything else")}</div>
-          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", t("Line")], ["fill", t("Fill")]]} />
+          <div className="mini-title">{t("Test type")}</div>
+          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", t("Cut||layer type"), t("Each square is an outline, cut with its own settings")], ["fill", t("Engrave||test type"), t("Each square is filled in, engraved with its own settings")]]} />
           {sources && (
             <div className="grid-row">
               <Select<string>
@@ -308,18 +303,18 @@ export function MaterialTestDialog() {
             </div>
           )}
           <div className="grid3">
-            {!varied.has("speed") && <Num label={t("Speed")} unit="mm/s" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
+            {!varied.has("speed") && <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
             {!varied.has("power") && <Num label={t("Power")} unit="%" value={b.power} min={0} max={100} onChange={(power) => set({ base: { ...b, power } })} />}
-            {!varied.has("interval") && spec.mode === "fill" && <Num label={t("Interval")} unit="mm" value={b.interval} min={0.001} step={0.01} onChange={(interval) => set({ base: { ...b, interval } })} />}
+            {!varied.has("interval") && spec.mode === "fill" && <Num label={t("Interval")} unit="mm" pick="layer.interval" value={b.interval} min={0.001} step={0.01} onChange={(interval) => set({ base: { ...b, interval } })} />}
             {!varied.has("passes") && <Num label={t("Passes")} value={b.passes} min={1} max={50} step={1} onChange={(v) => set({ base: { ...b, passes: Math.round(v) } })} />}
             {fields.has("frequency") && !varied.has("frequency") && <Num label={t("Frequency")} unit="kHz" value={b.frequency} min={khz.min ?? 1} max={khz.max} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
           </div>
           <Toggle label={t("Air assist")} value={spec.air !== false} onChange={(air) => set({ air })} hint={t("Air for the whole test, labels included")} />
           <div className="mini-title">{t("Layout")}</div>
           <div className="grid3">
-            <Num label={t("Square")} unit="mm" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />
-            <Num label={t("Gap")} unit="mm" value={spec.gap} min={0} step={1} onChange={(gap) => set({ gap })} />
-            <Num label={t("Label height")} unit="mm" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
+            <Num label={t("Square")} unit="mm" pick="test.size" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />
+            <Num label={t("Gap")} unit="mm" pick="test.size" value={spec.gap} min={0} step={1} onChange={(gap) => set({ gap })} />
+            <Num label={t("Label height")} unit="mm" pick="test.size" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
           </div>
           <Toggle label={t("Engrave labels")} value={spec.labels} onChange={(labels) => set({ labels })} hint={t("The row and column values, burned with the test")} />
           <Toggle label={t("Cut it out")} value={!!spec.cut?.on} onChange={(on) => set({ cut: { ...(spec.cut ?? freshCut(galvo)), on } })} hint={t("Cut round the whole test when it's done, labels included, so you can keep it as a card")} />

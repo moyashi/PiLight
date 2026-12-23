@@ -559,11 +559,12 @@ looks best on your material. Then you copy that square's settings into a layer a
 > **Warning:** Run tests on a scrap of the material you'll use, and stay with the laser while it runs.
 
 1. Choose **Tools ▸ Material Test…**, or press the {{tools.materialTest}} button on the **Settings** toolbar.
-2. Under **Down the rows**, pick the **Setting** that changes from row to row, with **From**, **To** and **Count**
-   (up to 20). The values are listed under the fields.
-3. Under **Across the columns**, do the same for a second setting. You can vary **Speed**, **Power**, **Line
+2. Under **Vertical/Rows**, pick the **Setting** that changes from row to row, with **From**, **To** and **Count**
+   (up to 20). The picture on the left shows the values.
+3. Under **Horizontal/Columns**, do the same for a second setting. You can vary **Speed**, **Power**, **Line
    interval**, **Passes** and, on lasers that have it, **Frequency**.
-4. Under **Everything else**, choose **Line** or **Fill** and set the values that stay the same in every square.
+4. Under **Test type**, choose **Cut** (each square is an outline) or **Engrave** (each square is filled in). Below
+   it, set the values that stay the same in every square.
    Turn **Air assist** off if you engrave without it.
 5. Under **Layout**, set the **Square** size, the **Gap** between squares and the **Label height**.
 6. Leave **Engrave labels** on to burn the row and column values beside the grid.
@@ -587,8 +588,12 @@ To move or change the test before burning it, click **Add to Project** instead. 
 design: each square on its own layer, named with its values (for example "Material test: S100 · P50%"), and the
 labels on a layer of their own ("Material test labels"). The cut, if there is one, is on the last layer.
 
+Click a field's unit, such as **mm** or **mm/s**, to see it in another one. **Speed** and **Line interval** show, and
+their labels are engraved, in the same units as in the **Layers** pane, so you can copy the best square's values straight
+into a layer.
+
 A sensible first test on a diode or CO2 laser is the one the dialog starts with: speed down the rows (50 to
-400 mm/s) and power across the columns (20 to 100%), five of each, on a Fill. Galvo lasers start with their own
+400 mm/s) and power across the columns (20 to 100%), five of each, on an Engrave test. Galvo lasers start with their own
 faster speeds and finer line interval.
 
 After the test, find the best square and read its speed and power from the labels. Set a layer to those values and

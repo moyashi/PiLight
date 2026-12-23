@@ -9,7 +9,7 @@ import { cutLayerSettings, PARAM_INFO, planTest, testName, type TestSpec } from 
 import type { Item, Layer, TextSpec } from "../types";
 import { getPrefs } from "../prefs";
 import { sansFont } from "../fonts";
-import { speedUnitFor } from "../units";
+import { pickedUnits, speedUnitFor } from "../units";
 import { textToPaths } from "./text";
 
 /** The test page's name; a page by this name holding only test layers is one left from a window PiLight was closed
@@ -26,7 +26,9 @@ export type TestPlace = { at: "center" } | { at: "position"; x: number; y: numbe
 export async function buildTest(spec: TestSpec, first: number): Promise<{ layers: Layer[]; items: Item[] }> {
   const m = getState().machine;
   const galvo = m?.motion === "galvo";
-  const plan = planTest(spec, speedUnitFor(getState().units, getPrefs()));
+  // the card's values in the units a layer's Speed and Interval show, to copy the best square's across as they are
+  const { units } = getState(), prefs = getPrefs(), usual = speedUnitFor(units, prefs);
+  const plan = planTest(spec, pickedUnits("mm/s", prefs.fieldUnits["layer.speed"], units, usual).su, pickedUnits("mm", prefs.fieldUnits["layer.interval"], units, usual).u);
   const layers: Layer[] = [];
   const items: Item[] = [];
   const gid = newId("g");

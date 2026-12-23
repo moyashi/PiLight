@@ -351,6 +351,11 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
     const a = unionBox(plain.items)!, b = unionBox(cut.items)!, l = cut.layers.at(-1)!;
     check(cut.layers.length === plain.layers.length + 1 && cut.items.at(-1)!.layerId === l.id && l.mode === "line" && l.cut && l.speed === 6 && l.passes === 3 && l.powerMax === 90, "the test's cut is a Cut layer of its own, last");
     check([a.minX - b.minX, a.minY - b.minY, b.maxX - a.maxX, b.maxY - a.maxY].every((d) => Math.abs(d - 5) < 1e-9), "its margin all round");
+    const { getPrefs: gp, setPrefs: sp } = await import("../src/lib/prefs");
+    const was = gp();
+    sp({ ...was, fieldUnits: { "layer.speed": "mm/min" } });
+    check((await buildTest(spec, 0)).layers[0].name === "Ply: S3000 · P20%", "the test is labeled in the unit picked for a layer's speed");
+    sp(was);
     check((await buildTest({ ...spec, cut: { on: false, margin: 5, set: {} } }, 0)).layers.length === plain.layers.length, "none when it's off");
   }
 

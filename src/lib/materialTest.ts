@@ -4,7 +4,7 @@
 import { t as tr } from "./i18n";
 import { modePatch } from "./layerMode";
 import type { Layer, LayerMode } from "./types";
-import { fmtSpeed, type SpeedUnit } from "./units";
+import { fmtSpeed, type SpeedUnit, type Units } from "./units";
 
 export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency";
 
@@ -29,6 +29,7 @@ export interface TestSpec {
   name?: string;
   rows: Axis;
   cols: Axis;
+  /** the test type: "line" is Cut, "fill" is Engrave (the user, 2026-12-23) */
   mode: LayerMode;
   /** which source burns it, on lasers with two (as `Layer.laserSource`); none = the laser's first */
   source?: string;
@@ -76,10 +77,10 @@ export function axisValues(a: Axis): number[] {
   return vals.map((v) => Math.max(least, Math.round(v)));
 }
 
-/** A value as written on the test card; speeds in the laser's speed unit (stored in mm/s). */
-export const fmtValue = (p: TestParam, v: number, su: SpeedUnit = "mm/s") =>
+/** A value as written on the test card; speeds in the speed unit shown (stored in mm/s), line intervals in `lu`. */
+export const fmtValue = (p: TestParam, v: number, su: SpeedUnit = "mm/s", lu: Units = "mm") =>
   p === "speed" ? fmtSpeed(v, su).split(" ")[0]
-  : p === "interval" && su.startsWith("in") ? String(+(v / 25.4).toFixed(4))
+  : p === "interval" && lu === "in" ? String(+(v / 25.4).toFixed(4))
   : p === "interval" ? v.toFixed(3) // always three places, "0.100" (the user, 2026-12-15)
   : `${v}${p === "power" ? "%" : p === "passes" ? "×" : ""}`;
 
@@ -102,11 +103,12 @@ export interface LabelPlan {
 
 /** `width` / `height`: the squares; `fullWidth` / `fullHeight`: everything that burns, labels included (their widths
  *  estimated a little over, so a test that "fits" does) and the cut round it. */
-export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan[]; labels: LabelPlan[]; width: number; height: number; fullWidth: number; fullHeight: number } {
+export function planTest(s: TestSpec, su: SpeedUnit = "mm/s", lu: Units = "mm"): { cells: CellPlan[]; labels: LabelPlan[]; width: number; height: number; fullWidth: number; fullHeight: number } {
   const rv = axisValues(s.rows), cv = axisValues(s.cols);
   const ri = PARAM_INFO[s.rows.param], ci = PARAM_INFO[s.cols.param];
   const baseSettings: Partial<Layer> = {
-    mode: s.mode,
+    // a Cut test's squares are Cut layers, so the best one saves to the library as a Cut
+    ...(s.mode === "line" ? modePatch("cut") : { mode: s.mode }),
     speed: s.base.speed,
     powerMax: s.base.power,
     interval: s.base.interval,
@@ -126,20 +128,20 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
         x: s.x + j * pitch,
         y: s.y + i * pitch,
         settings,
-        name: `${testName(s)}: ${ri.short}${fmtValue(s.rows.param, r, su)} · ${ci.short}${fmtValue(s.cols.param, c, su)}`,
+        name: `${testName(s)}: ${ri.short}${fmtValue(s.rows.param, r, su, lu)} · ${ci.short}${fmtValue(s.cols.param, c, su, lu)}`,
       });
     }),
   );
   const labels: LabelPlan[] = [];
   if (s.labels) {
     const h = s.labelSize;
-    const rowTexts = rv.map((r) => fmtValue(s.rows.param, r, su));
+    const rowTexts = rv.map((r) => fmtValue(s.rows.param, r, su, lu));
     const rowTitle = `${ri.label} ↓`;
     // the row values' column is as wide as the longest of them, then a gap before the squares
     const left = s.x - Math.max(...rowTexts.map((t) => labelWidth(t, h))) - h;
     // column values above each column, row values to the left of each row; both axis names on the top line, the
     // rows' over the row values and the columns' after it, so neither runs into a value ("Speed ↓ 20%")
-    cv.forEach((c, j) => labels.push({ text: fmtValue(s.cols.param, c, su), x: s.x + j * pitch, y: s.y - h * 1.8 }));
+    cv.forEach((c, j) => labels.push({ text: fmtValue(s.cols.param, c, su, lu), x: s.x + j * pitch, y: s.y - h * 1.8 }));
     rowTexts.forEach((t, i) => labels.push({ text: t, x: left, y: s.y + i * pitch + (s.cell - h) / 2 }));
     labels.push({ text: rowTitle, x: left, y: s.y - h * 3.8 });
     labels.push({ text: `${ci.label} →`, x: Math.max(s.x, left + labelWidth(rowTitle, h) + h * 1.5), y: s.y - h * 3.8 });

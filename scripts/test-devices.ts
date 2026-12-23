@@ -1054,6 +1054,10 @@ for (const name of ["F1 / F1 Ultra", "F2", "F2 Ultra", "F2 Ultra UV"]) {
     const two = { rows: defaultAxis("frequency", true), cols: defaultAxis("speed", true), mode: "fill" as const, base: { speed: 1000, power: 100, interval: 0.03, passes: 1, frequency: 30 }, cell: 8, gap: 3, x: 30, y: 30, labels: true, labelSize: 2 };
     ok(planTest({ ...two, source: "ir" }).cells.every((c) => c.settings.laserSource === "ir") && planTest(two).cells.every((c) => !("laserSource" in c.settings))
       && new Set(planTest({ ...two, source: "ir" }).cells.map((c) => c.settings.frequencyKhz)).size === 5, "material test: every square with the chosen source, each row its own frequency");
+    ok(planTest({ ...two, mode: "line" }).cells.every((c) => c.settings.mode === "line" && c.settings.cut) && planTest(two).cells.every((c) => c.settings.mode === "fill" && !c.settings.cut), "material test: a Cut test's squares are Cut layers, an Engrave test's are filled");
+    // speeds and intervals each in the unit shown for them
+    const inch = planTest({ ...two, rows: { param: "interval", from: 0.0254, to: 0.0508, count: 2 }, cols: { param: "speed", from: 10, to: 20, count: 2 } }, "mm/min", "in").labels.map((l) => l.text);
+    ok(["0.001", "0.002", "600", "1200"].every((v) => inch.includes(v)), `material test: labels in the units picked (${inch.join(", ")})`);
     // the cut round it counts in the full size, and has its own settings; a preset without one turns it off
     const cut = { ...freshCut(true), on: true, margin: 4 }, plain = planTest(two), out = planTest({ ...two, cut });
     ok(Math.abs(out.fullWidth - plain.fullWidth - 8) < 1e-9 && Math.abs(out.fullHeight - plain.fullHeight - 8) < 1e-9 && out.width === plain.width && planTest({ ...two, cut: { ...cut, on: false } }).fullWidth === plain.fullWidth, "material test: the cut's margin counts all round, only when it's on");
