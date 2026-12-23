@@ -761,6 +761,11 @@ The {{tools.apps}} Apps button on the rail opens three built-in tools:
 
   Right-click one later and choose **Edit Barcode…** to change it.
 - {{tools.boxMaker}} **Box Maker**: designs boxes with finger joints, or tabs and slots, ready to cut.
+  - **Rectangular** boxes can have dividers and a fitted or sliding lid. **Hexagonal** boxes have six equal walls and an
+    optional fitted lid; **Across flats** is the distance between two opposite walls.
+  - **Finger count** goes by the finger width, or choose **Set finger count** and type how many go along each edge. It's always
+    an odd number.
+  - **Lid hole Ø** cuts a hole in the middle of the lid for a screw or a handle.
 - {{tools.artLibrary}} **Art library**: see [Art Library](#art-library).
 
 ## Pages
