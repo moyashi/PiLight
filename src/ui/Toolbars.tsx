@@ -103,10 +103,11 @@ function CommandBar({ id }: { id: ToolbarId }) {
   // a laser with nothing to calibrate (any xTool): the button is off and says why (the user, 2026-12-22)
   const noCal = useStore((s) => (id === CAL_BAR && s.machine ? nothingToCalibrate(s.machine, !!s.cameraCalibs[s.machine.id]) : null));
   const off = (c: Cmd) => (c.id === "tools.calibrate" ? noCal : null);
+  const objects = objectsOf(picked).length;
   return (
     <>
       {CMDS[id]!.map((c) => (
-        <button key={c.id} className="tb-btn" title={off(c) ?? tip(c.id, c.title, c.more)} disabled={!!off(c) || !enabledFor(c.needs, picked.length, objectsOf(picked).length, vecs, connected)} onClick={() => handleMenu(c.id)}>
+        <button key={c.id} className="tb-btn" title={off(c) ?? tip(c.id, c.title, c.more)} disabled={!!off(c) || !enabledFor(c.needs, picked.length, objects, vecs, connected)} onClick={() => handleMenu(c.id)}>
           <MenuIcon id={c.id} />
         </button>
       ))}

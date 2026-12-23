@@ -1254,6 +1254,21 @@ function check(ok: unknown, what: string) {
     check(M.marksOf({ layers: [], items: [], regMarks: { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 } } } as any)?.p2.y === 4, "print and cut: marks from an older project");
   }
 
+  // a detailed object being dragged (PiLight#165): its outline and box follow it without being worked out again
+  {
+    const D = await import("../src/lib/drawPath"), B = await import("../src/lib/geom");
+    const it = { kind: "vector", id: "v", layerId: "l", name: "v", paths: [{ closed: true, pts: [{ x: 1, y: 2 }, { x: 11, y: 2 }, { x: 6, y: 22 }] }] } as any;
+    B.itemBox(it).minX = -99;
+    check(B.itemBox(it).minX === 1, "a box asked for is the caller's own to change");
+    const a = B.translate(it, 5, -1) as any, b = B.translate(a, 2, 3) as any;
+    D.movedFrom(a.paths, it.paths, 5, -1);
+    D.movedFrom(b.paths, a.paths, 2, 3);
+    const from = D.baseOf(b.paths), box = B.itemBox(b), fresh = B.itemBox({ ...b, paths: structuredClone(b.paths) });
+    check(from.base === it.paths && from.dx === 7 && from.dy === 2, "an outline moved twice is the first one, shifted by both");
+    check(box.minX === 8 && box.minY === 4 && box.maxX === 18 && box.maxY === 24 && JSON.stringify(box) === JSON.stringify(fresh), "the box moves with the object");
+    check(D.baseOf(it.paths).base === it.paths && D.baseOf(it.paths).dx === 0, "an object that wasn't moved is its own");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();
