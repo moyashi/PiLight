@@ -5,7 +5,7 @@ import { fmtSizeU } from "../units";
 import { getPrefs } from "../prefs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
-import { translate, unionBox } from "../geom";
+import { scaleAbout, translate, unionBox } from "../geom";
 import { parseSvg, pictureFrame, type SvgElement, type SvgPicture } from "../svg";
 import { layersForColors, MAX_LAYERS } from "../importColors";
 import { splitKey } from "../subLayers";
@@ -107,23 +107,37 @@ export async function importFile(path: string) {
     }
     const mime = pictureType(name);
     if (!mime) return toast(t("Can't import .{ext} files (supported: SVG, DXF, PDF, AI, LightBurn projects and bitmaps).", { ext: String(ext) }), "error");
-    const { item, px } = await pictureItem(name, await api.readB64(path), mime);
+    const { item, px, scale } = await pictureItem(name, await api.readB64(path), mime);
     addItems([item]);
-    toast(t("Imported {name} ({w}×{h} px)", { name: String(name), w: String(px.w), h: String(px.h) }));
+    const said = t("Imported {name} ({w}×{h} px)", { name: String(name), w: String(px.w), h: String(px.h) });
+    if (scale < 1) toast(`${said} · ${scaledNote(scale)}`, "info", NOTE_MS);
+    else toast(said);
   } catch (e) {
     toast(String(e), "error");
   }
 }
 
-/** A picture (base64 of its file) as an object in the middle of the work area, at its usual size; not in the design yet. */
-export async function pictureItem(name: string, b64: string, mime: string, layerId?: string): Promise<{ item: ImageItem; px: { w: number; h: number } }> {
+/** How much an import this size is scaled by: 1, or less to bring one larger than the work area down to it, proportions kept
+ *  (the user, 2026-12-23). Preferences ▸ Workspace ▸ "Shrink large imports to fit the work area" turns it off. */
+export function fitScale(w: number, h: number): number {
+  if (!getPrefs().fitImports) return 1;
+  const bed = workArea(getState().machine);
+  const k = Math.min(bed.w / w, bed.h / h); // (a line has no height: Infinity, so the other side counts)
+  return k < 1 - 1e-6 ? k : 1;
+}
+
+/** Said after an import that was scaled down. */
+const scaledNote = (k: number) => t("Scaled to {n}% to fit the work area", { n: String(Number((k * 100).toPrecision(k < 0.1 ? 2 : 3))) });
+
+/** A picture (base64 of its file) as an object in the middle of the work area, at its usual size or scaled down to fit; not in the design yet. */
+export async function pictureItem(name: string, b64: string, mime: string, layerId?: string): Promise<{ item: ImageItem; px: { w: number; h: number }; scale: number }> {
   const { w: bedW, h: bedH } = workArea(getState().machine);
   const info = await api.importImage(b64);
   await cacheImage(info.id, `data:${mime};base64,${b64}`);
-  // sized at the Preferences resolution (254 dpi = 0.1 mm per pixel); optionally shrunk to fit 60 % of the bed
+  // sized at the Preferences resolution (254 dpi = 0.1 mm per pixel), and no larger than the work area
   const mmPerPx = 25.4 / getPrefs().imageDpi;
   let w = info.w * mmPerPx, h = info.h * mmPerPx;
-  const k = getPrefs().fitImports ? Math.min(1, (bedW * 0.6) / w, (bedH * 0.6) / h) : 1;
+  const k = fitScale(w, h);
   w *= k; h *= k;
   const item: ImageItem = {
     kind: "image", id: newId(), layerId: layerId ?? (getPrefs().imageOwnLayer ? ownImageLayer() : layerFor("image")), name, imageId: info.id,
@@ -131,7 +145,7 @@ export async function pictureItem(name: string, b64: string, mime: string, layer
     // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the default (addItems)
     ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
   };
-  return { item, px: info };
+  return { item, px: info, scale: k };
 }
 
 /** The pictures inside an SVG as objects, where the drawing has them, all on one image layer. One that can't be read is left out. */
@@ -169,19 +183,24 @@ const mergedNote = (n: number) => (n ? t("Colors beyond {max} layers joined the 
 const NOTE_MS = 8000;
 
 /** Add an SVG's elements and pictures: an object each, all in one group (the user, 2026-12-18), so one Ungroup, or Enter Group, gets
- *  to them. The file's own groups aren't kept: they'd be in the way of that. */
+ *  to them. The file's own groups aren't kept: they'd be in the way of that. Returns what else there is to say about it, or "". */
 export function placeSvg(name: string, elements: SvgElement[], pictures: ImageItem[] = []): string {
   const { w: bedW, h: bedH } = workArea(getState().machine);
   const { layers, layerOf, merged } = colorLayers(elements.map((e) => e.color));
   const group = elements.length + pictures.length > 1 ? { groupId: newId("g") } : {};
-  const items: Item[] = elements.map((e): VectorItem => ({ kind: "vector", id: newId(), layerId: layerOf(e.color), name: elements.length > 1 && e.name ? `${name} · ${e.name}` : name, paths: e.paths, ...group }));
+  let items: Item[] = elements.map((e): VectorItem => ({ kind: "vector", id: newId(), layerId: layerOf(e.color), name: elements.length > 1 && e.name ? `${name} · ${e.name}` : name, paths: e.paths, ...group }));
   items.push(...pictures.map((p) => ({ ...p, ...group })));
-  const b = unionBox(items);
+  let b = unionBox(items);
   if (!b) return "";
+  const k = fitScale(b.maxX - b.minX, b.maxY - b.minY);
+  if (k < 1) {
+    items = items.map((it) => scaleAbout(it, 0, 0, k, k));
+    b = unionBox(items)!;
+  }
   // keep SVG placement if it fits, otherwise center it
   const fits = b.minX >= 0 && b.minY >= 0 && b.maxX <= bedW && b.maxY <= bedH;
   addItems(fits ? items : items.map((it) => translate(it, bedW / 2 - (b.minX + b.maxX) / 2, bedH / 2 - (b.minY + b.maxY) / 2)), layers);
-  return mergedNote(merged);
+  return [k < 1 ? scaledNote(k) : "", mergedNote(merged)].filter(Boolean).join(" · ");
 }
 
 export type VectorImport = Awaited<ReturnType<typeof api.importVector>>;
@@ -189,13 +208,15 @@ export type VectorImport = Awaited<ReturnType<typeof api.importVector>>;
 /**
  * Add imported vector artwork. Several parts (PDF pages) are laid out left to
  * right with a gap; the whole set is centered on the bed when it fits. Each color goes on a layer of its own.
+ * Larger than the work area, it's scaled down to fit; pages all by the same, so that the largest fits on its own.
  */
 export function placeVector(name: string, parts: { label: string; r: VectorImport }[]) {
   const m = getState().machine;
   const { w: bedW, h: bedH } = workArea(m);
   const gap = 10;
-  const totalW = parts.reduce((w, p) => w + p.r.widthMm, 0) + gap * (parts.length - 1);
-  const totalH = Math.max(...parts.map((p) => p.r.heightMm));
+  const k = Math.min(...parts.map((p) => fitScale(p.r.widthMm, p.r.heightMm)));
+  const totalW = parts.reduce((w, p) => w + p.r.widthMm * k, 0) + gap * (parts.length - 1);
+  const totalH = Math.max(...parts.map((p) => p.r.heightMm * k));
   let x = Math.max(0, (bedW - totalW) / 2);
   const y0 = Math.max(0, (bedH - totalH) / 2);
   const all: VectorItem[] = [];
@@ -207,22 +228,23 @@ export function placeVector(name: string, parts: { label: string; r: VectorImpor
     for (const [group, paths, color] of r.groups) {
       const parts2 = [name, label, names(r) > 1 ? group : ""].filter(Boolean);
       const it: VectorItem = { kind: "vector", id: newId(), layerId: layerOf(color ?? undefined), name: parts2.join(" · "), paths, ...(gid ? { groupId: gid } : {}) };
-      all.push(translate(it, x, y0) as VectorItem);
+      all.push(translate(k < 1 ? scaleAbout(it, 0, 0, k, k) : it, x, y0) as VectorItem);
     }
-    x += r.widthMm + gap;
+    x += r.widthMm * k + gap;
   }
   addItems(all, layers);
   const used = Math.max(names(parts[0].r), new Set(all.map((i) => i.layerId)).size);
-  const big = totalW > bedW || totalH > bedH;
+  const big = totalW > bedW + 1e-6 || totalH > bedH + 1e-6;
   const warnings = [...new Set(parts.flatMap((p) => p.r.warnings).filter((w) => !w.startsWith("Imported page")))];
   const notes = [
     parts.length > 1 ? t("{length} pages side by side, each grouped", { length: String(parts.length) }) : fmtSizeU(totalW, totalH, getState().units, getState().units === "in" ? 2 : 1),
     parts.length === 1 && used > 1 ? t("{v} layers, grouped", { v: String(used) }) : "",
+    k < 1 ? scaledNote(k) : "",
     mergedNote(merged),
     ...warnings,
     big ? t("It's larger than the work area — scale it down or check the units.") : "",
   ].filter(Boolean);
-  toast(t("Imported {name}: {v}", { name: String(name), v: String(notes.join(" · ")) }), big ? "error" : "info", merged ? NOTE_MS : undefined);
+  toast(t("Imported {name}: {v}", { name: String(name), v: String(notes.join(" · ")) }), big ? "error" : "info", merged || k < 1 ? NOTE_MS : undefined);
 }
 
 export async function importDialog() {

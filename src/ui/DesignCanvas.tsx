@@ -36,7 +36,7 @@ import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
-import { isIn, levelOf, pathTo, unitOf } from "../lib/groups";
+import { groupedIds, isIn, levelOf, pathTo, unitOf } from "../lib/groups";
 import { useLengthUnit } from "./fields";
 import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, setUnits, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
@@ -510,6 +510,10 @@ export function DesignCanvas() {
     };
     const ordered = inBurnOrder(drawn);
     const overlaps = (a: BBox, b: BBox) => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+    // a picture gets a box only while it's selected (round every picture it's a distraction: the user, 2026-12-22), and
+    // not as part of a group, where it looked selected on its own (the user, 2026-12-23): the group's frame has it
+    const grouped = groupedIds(sel.length ? doc.items : [], inGroup);
+    const boxed = new Set(sel.filter((id) => !grouped.has(id)));
     // a picture hides what's under it: outlines that burn before one are drawn again over it
     const lastImage = ordered.map((it) => it.kind === "image" && !layers.get(it.layerId)?.hidden).lastIndexOf(true);
     for (const it of ordered) {
@@ -554,8 +558,7 @@ export function DesignCanvas() {
         } else {
           ctx.fillStyle = "#666"; ctx.fillRect(-w / 2, -h / 2, w, h);
         }
-        // its box only while it's selected: round every picture it's a distraction (the user, 2026-12-22)
-        if (sel.includes(it.id)) {
+        if (boxed.has(it.id)) {
           ctx.strokeStyle = color; ctx.lineWidth = 1;
           ctx.strokeRect(-w / 2, -h / 2, w, h);
         }
@@ -604,6 +607,7 @@ export function DesignCanvas() {
         const l = layers.get(it.layerId);
         if (!chosen.has(it.id) || l?.hidden) continue;
         if (it.kind === "image") {
+          if (!boxed.has(it.id)) continue;
           ctx.beginPath();
           imageCorners(it).map(toPx).forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)));
           ctx.closePath();

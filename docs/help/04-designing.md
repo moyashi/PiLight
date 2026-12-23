@@ -641,15 +641,16 @@ layer, and PiLight tells you how many), white gets a color you can see, and shap
 working on. New layers start with PiLight's usual settings, so check them before you run the job.
 
 A file with several layers or colors comes in grouped. If what you import is
-larger than the work area, PiLight warns you: scale it down, or check that the file was saved in the units you
-expected.
+larger than the work area, PiLight scales it down to fit, keeping its proportions, and tells you by how much. For something
+that has to be cut at its real size, check that the file was saved in the units you expected. PDF pages placed side by side
+are scaled so that the largest page fits by itself.
 
 Pictures go on an Image layer (a new one is made if there isn't one). They start at the size set by
 **Preferences… ▸ Workspace ▸ Imported images**:
 
 - **Resolution**: sets their starting size. At 254 dpi each pixel is 0.1 mm.
-- **Shrink large imports to fit the work area**: pictures bigger than the work area are scaled down to about 60 % of
-  it.
+- **Shrink large imports to fit the work area**: pictures and drawings larger than the work area are scaled down to its size.
+  Turn it off to import everything at full size; PiLight then warns you when a DXF, PDF or AI drawing is too large.
 - **Convert color images to grayscale**: shows color pictures in gray, the way they engrave. It's off to start with. The
   laser always engraves them in gray.
 - **Show images with adjustments**: shows pictures as they'll engrave, dithering and all. It's off to start with.

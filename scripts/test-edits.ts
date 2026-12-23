@@ -793,6 +793,10 @@ function check(ok: unknown, what: string) {
     A.enterGroup("g1"); S.switchPage("none"); S.addPage("Other", { layers, items: [] });
     check(getState().inGroup === null, "another page: not in a group");
     setState({ inGroup: null });
+    // a picture's own box shows only when it's picked on its own, not as part of a group (the user, 2026-12-23)
+    const gi = (id: string, groupId?: string, innerGroups?: string[]) => ({ ...sq(id, 0), groupId, innerGroups } as any);
+    const some = [gi("a", "g"), gi("b", "g"), gi("c"), gi("d", "alone"), gi("e", "o", ["i"]), gi("f", "o", ["i"]), gi("h", "o")];
+    check([...G.groupedIds(some, null)].join() === "a,b,e,f,h" && [...G.groupedIds(some, "o")].join() === "a,b,e,f" && [...G.groupedIds(some, "i")].join() === "a,b", `groupedIds (${[...G.groupedIds(some, "i")]})`);
     // joined inside out again: the order of the groups holds
     check(G.groupPath(G.putIn(G.takeOut({ ...sq("z", 0), groupId: "o", innerGroups: ["i", "m"] } as any, "o"), ["o"])).join() === "o,m,i", "groups keep their order");
   }
@@ -815,6 +819,33 @@ function check(ok: unknown, what: string) {
     check((its()[1] as any).paths[0].pts[0].x - (its()[0] as any).paths[0].pts[0].x === 20 && (its()[0] as any).paths[0].pts[0].x === 187.5, "SVG: too far out, it's centered as a whole");
     reset([]); placeSvg("one.svg", [el("x", 10)]);
     check(its().length === 1 && !its()[0].groupId && its()[0].name === "one.svg", "SVG: a single shape needs no group");
+  }
+
+  // an import larger than the work area is scaled down to it, proportions kept (the user, 2026-12-23)
+  {
+    const { placeSvg, placeVector, fitScale } = await import("../src/lib/actions/importing");
+    const { workArea } = await import("../src/lib/workArea");
+    const { unionBox } = await import("../src/lib/geom");
+    const { getPrefs, setPrefs } = await import("../src/lib/prefs");
+    const { w: W, h: H } = workArea(getState().machine);
+    const box = (w: number, h: number, x = 0) => ({ name: "", paths: [{ closed: true, pts: [{ x, y: 0 }, { x: x + w, y: 0 }, { x: x + w, y: h }, { x, y: h }] }] });
+    const at = () => { const b = unionBox(getState().doc.items)!; return [b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY]; };
+    const is = (...want: number[]) => at().every((v, i) => Math.abs(v - want[i]) < 1e-6);
+    check(fitScale(W, H) === 1 && fitScale(W * 0.9, H) === 1 && fitScale(W * 2, H) === 0.5 && fitScale(W * 2, H * 4) === 0.25 && fitScale(W * 2, 0) === 0.5, "fit: only what's larger than the work area, by the side that needs it most");
+    reset([]); let note = placeSvg("big.svg", [box(W * 2, H / 2, 500), box(W, H / 2, 500)]);
+    check(is(0, H * 0.375, W, H / 4) && note.includes("50%"), `fit: an SVG, scaled as a whole and centered (${at()} ${note})`);
+    reset([]); note = placeSvg("full.svg", [box(W, H)]);
+    check(is(0, 0, W, H) && note === "", "fit: one exactly the size of the work area is left alone");
+    const part = (w: number, h: number) => ({ label: "", r: { groups: [["", box(w, h).paths, null]], widthMm: w, heightMm: h, warnings: [] } as any });
+    reset([]); placeVector("big.dxf", [part(W, H * 4)]);
+    check(is(W * 0.375, 0, W / 4, H), `fit: a DXF (${at()})`);
+    reset([]); placeVector("two.pdf", [part(W * 2, 10), part(W * 0.2, 10)]);
+    check(is(0, H / 2 - 2.5, W * 1.1 + 10, 5), `fit: pages by the same, for the largest (${at()})`);
+    setPrefs({ ...getPrefs(), fitImports: false });
+    reset([]); note = placeSvg("big.svg", [box(W * 2, 10)]);
+    check(is(-W / 2, H / 2 - 5, W * 2, 10) && note === "", "fit: turned off, it keeps its size");
+    setPrefs({ ...getPrefs(), fitImports: true });
+    check(getPrefs().fitImports, "fit: on again");
   }
 
   // a drawing's colors get layers of the same colors (the user, 2026-12-22)

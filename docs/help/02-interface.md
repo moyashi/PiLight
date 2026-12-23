@@ -339,7 +339,7 @@ It happens straight away, without waiting for **OK**.
 - **Imported images:**
   - **Resolution** in dpi sets a picture's starting size: at 254 dpi, each pixel is 0.1 mm.
   - **Anchor new images from their center** gives each imported picture a center anchor.
-  - **Shrink large imports to fit the work area** scales pictures bigger than the bed down to about 60 % of it.
+  - **Shrink large imports to fit the work area** scales pictures and drawings larger than the work area down to its size.
   - **Convert color images to grayscale** turns color pictures gray when they come in. It's off to start with, so
     they keep their colors on screen and in your project; the laser always engraves them in gray.
   - **Show images with adjustments** shows pictures as they'll engrave, with their brightness, contrast and
