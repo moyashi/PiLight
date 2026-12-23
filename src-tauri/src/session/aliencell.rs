@@ -79,9 +79,15 @@ struct Session_ {
     last_status: Instant,
     /// the beam's position, machine mm
     pos: Option<(f64, f64)>,
+    /// getting ready longer than this: said once (`STUCK`)
+    stuck: Duration,
     /// its work area, mm (each model has its own; the bed photo is cut to it)
     bed: (f64, f64),
 }
+
+/// The laser gets ready for 25 to 30 s after its button (it measures the focus); on some first jobs it focused and then
+/// never went on (an X1 40 W, 2026-12-18 and 2026-12-23).
+const STUCK: Duration = Duration::from_secs(90);
 
 /// What PiLight calls each of the laser's states.
 fn state_name(state: i32) -> &'static str {
@@ -97,7 +103,7 @@ fn state_name(state: i32) -> &'static str {
 impl Session_ {
     fn new(client: Aliencell, feed: Feed, info: crate::aliencell::Info, bed: (f64, f64)) -> Self {
         let state = info.state;
-        Session_ { client, feed, info, state, job: Job::None, last_report: Instant::now(), last_status: Instant::now(), pos: None, bed }
+        Session_ { client, feed, info, state, job: Job::None, last_report: Instant::now(), last_status: Instant::now(), pos: None, stuck: STUCK, bed }
     }
 
     fn take_photo<R: Runtime>(&mut self, h: &Host<R>) -> Result<String, String> {
@@ -186,6 +192,7 @@ impl Session_ {
         }
         let was = self.state;
         self.state = state;
+        crate::connlog::line("←", &format!("laser state {was} → {state}"));
         self.status(h, true);
         match (&self.job, state) {
             (Job::Ready { est_ms, .. } | Job::Unsure { est_ms }, 3 | 5 | 6) => {
@@ -204,6 +211,7 @@ impl Session_ {
         }
         // Aliencell Space answered state 5 with CancelReadyTask every time (2026-12-08); the job then ran
         if state == 5 && matches!(self.job, Job::Preparing { .. }) {
+            crate::connlog::line("→", "CancelReadyTask");
             if let Err(e) = self.client.cancel_ready_task() {
                 h.console("error", format!("CancelReadyTask: {e}"));
             }
@@ -259,6 +267,7 @@ impl Session_ {
                 self.status(h, false);
             }
             "Events" => {
+                crate::connlog::line("←", &format!("laser events {:x?}", crate::aliencell::event_codes(f)));
                 if crate::aliencell::event_codes(f).contains(&crate::aliencell::EVENT_REFUSED) {
                     h.console("error", "The laser turned that down: it wasn't ready. Wait a moment and try again.".into());
                 }
@@ -299,7 +308,12 @@ impl<R: Runtime> Session<R> for Session_ {
 
     fn planned_job(&mut self, h: &Host<R>, job: Box<pilight_core::plan::Job>, m: Box<Machine>, thickness: f64, _task: String) -> Next {
         if !matches!(self.job, Job::None | Job::Unsure { .. }) {
-            h.console("error", "A job is already waiting or running on the laser. Press its button to stop it first.".into());
+            let why = match self.job {
+                Job::Preparing { .. } => "The laser is still getting ready for the last job. If it has stopped moving, turn it off and on, then connect again.",
+                Job::Running { .. } => "A job is already running on the laser. Its button pauses it; turning the laser off and on drops it.",
+                _ => "A job is already waiting on the laser. Press its button to run it, or turn the laser off and on to drop it.",
+            };
+            h.console("error", why.into());
             return Next::Go;
         }
         if let Some(why) = self.not_ready() {
@@ -341,6 +355,7 @@ impl<R: Runtime> Session<R> for Session_ {
             Ok(()) => {
                 h.console("info", "Ready ✓ — press the button on the laser to start. Pressing it again pauses the job.".into());
                 self.job = Job::Ready { sent: Instant::now(), est_ms };
+                self.stuck = STUCK;
             }
             Err(e) => {
                 h.console("error", format!("Could not send the job: {e}"));
@@ -404,6 +419,13 @@ impl<R: Runtime> Session<R> for Session_ {
             if sent.elapsed() > Duration::from_secs(600) {
                 h.console("info", "The job is still waiting for the laser's button.".into());
                 self.job = Job::Ready { sent: Instant::now(), est_ms: 0 };
+            }
+        }
+        if let Job::Preparing { since, .. } = self.job {
+            if since.elapsed() > self.stuck {
+                self.stuck = Duration::MAX;
+                crate::connlog::line("·", &format!("still getting ready, laser state {}", self.state));
+                h.alert("The laser got ready for the job but never started it. Turn it off and on, connect again and press Start.".into());
             }
         }
         Next::Go
@@ -520,6 +542,32 @@ mod tests {
         let (log, asked) = b.leave();
         assert!(!log.contains("laser-alert"), "nothing to warn about: {log}");
         assert_eq!(asked, ["ExecFile", "CancelReadyTask"]);
+    }
+
+    /// It focuses, then never starts: said once, and Start says what to do.
+    #[test]
+    fn a_laser_that_never_gets_ready_is_an_alert() {
+        let (net, laser) = fake::start();
+        let mut client = Aliencell::connect_at("127.0.0.1", net).unwrap();
+        let info = client.info().unwrap();
+        let feed = Feed::connect_at("127.0.0.1", net).unwrap();
+        let app = tauri::test::mock_app();
+        let alerts = Arc::new(Mutex::new(Vec::new()));
+        let a = alerts.clone();
+        app.listen_any("laser-alert", move |e| a.lock().unwrap().push(e.payload().to_string()));
+        let (_tx, rx) = channel();
+        let h = Host { app: app.handle(), rx: &rx };
+        let mut s = Session_::new(client, feed, info, (610.0, 465.0));
+        s.job = Job::Preparing { since: Instant::now(), est_ms: 1000 };
+        Session::<MockRuntime>::poll(&mut s, &h);
+        assert!(alerts.lock().unwrap().is_empty(), "it has only just begun");
+        s.stuck = Duration::from_millis(20);
+        std::thread::sleep(Duration::from_millis(40));
+        for _ in 0..3 {
+            Session::<MockRuntime>::poll(&mut s, &h);
+        }
+        assert_eq!(alerts.lock().unwrap().len(), 1, "said once");
+        laser.lock().unwrap().gone = true;
     }
 
     /// The laser took the job and only its answer got lost: its button would start it, so say so, and follow the job if
