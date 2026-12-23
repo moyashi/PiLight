@@ -1120,6 +1120,22 @@ function check(ok: unknown, what: string) {
     check(on() === 2 && S.getState().printCut?.m1?.x === 33 && S.getState().printCut?.m1?.y === 38, "print and cut: a mark found with the red dot is where the dot is");
     P.recordMark(2);
     check(on() === 3, "print and cut: both found, on to aligning");
+    // in a photo: how the marks look, and a click where there's no photo to look closer in
+    {
+      const own = { ...S.getState().doc.items[0], name: "Registration mark 1" } as any, doc = S.getState().doc;
+      const looks = P.markLooks(doc, 1), xs = looks[0].paths.flatMap((p) => p.pts.map((q) => q.x));
+      check(looks.map((l) => l.filled).join() === "false,true" && Math.abs(Math.min(...xs) + Math.max(...xs)) < 0.01, "marks in a photo: the user's own, about its middle, as lines or filled");
+      const id = doc.regMarks!.ids![0][0];
+      check(P.markLooks({ ...doc, items: doc.items.map((i) => (i.id === id ? { ...own, id } : i)) } as any, 1).length === 1, "marks in a photo: PiLight's own are printed as lines");
+      S.setState({ markPicking: 1 } as never);
+      P.markClicked({ x: 12, y: 34 });
+      check(S.getState().printCut?.m1?.x === 12 && S.getState().markPicking === 0, "marks in a photo: the spot clicked, and no other mark left to click");
+      S.setState({ markPicking: 2 } as never);
+      P.markClicked({ x: 500, y: 34 });
+      check(S.getState().printCut?.m2?.x !== 500 && S.getState().markPicking === 0, "marks in a photo: a click off the work area is no mark");
+      const C = await import("../src/lib/caps");
+      check(C.linkCaps({ connKind: "xtool-v2", machine: null }).noJog && !C.linkCaps({ connKind: "serial", machine: null }).noJog && !C.linkCaps({ connKind: "virtual", machine: null }).noJog, "print and cut: no arrows where the head can't be moved");
+    }
     const back = S.getState().doc;
     P.alignToPrint({ x: 40, y: 27 }, { x: 130, y: 87 }, false);
     check(on() === 4, "print and cut: aligned");

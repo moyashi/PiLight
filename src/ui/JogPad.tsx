@@ -1,19 +1,21 @@
 // The arrows that move the head, with Home in the middle, and how far each press goes: in the Move pane and in
 // Print & Cut.
 import { home, jog } from "../lib/actions";
+import { linkCaps } from "../lib/caps";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 
 export function JogArrows({ step }: { step: number }) {
-  const connected = useStore((s) => s.connected);
+  const fixed = useStore((s) => linkCaps(s).noJog);
+  const connected = useStore((s) => s.connected) && !fixed;
   const feed = useStore((s) => Math.min(s.machine?.maxRate ?? 3000, 3000));
   return (
-    <div className="jog-pad">
+    <div className="jog-pad" title={fixed ? t("PiLight can't move this laser's head.") : undefined}>
       <span />
       <button disabled={!connected} onClick={() => jog(0, -1, step, feed)}>▲</button>
       <span />
       <button disabled={!connected} onClick={() => jog(-1, 0, step, feed)}>◀</button>
-      <button className="jog-home" disabled={!connected} onClick={home} title={t("Home ($H)")}>⌂</button>
+      <button className="jog-home" disabled={!connected} onClick={home} title={fixed ? undefined : t("Home ($H)")}>⌂</button>
       <button disabled={!connected} onClick={() => jog(1, 0, step, feed)}>▶</button>
       <span />
       <button disabled={!connected} onClick={() => jog(0, 1, step, feed)}>▼</button>

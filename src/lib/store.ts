@@ -119,6 +119,8 @@ export interface AppState {
   heightTarget: { x: number; y: number } | null;
   /** Print & Cut: the steps done so far on this tab */
   printCut: import("./printCut").PrintCutRun | null;
+  /** Print & Cut: the mark that the next click on the photo shows (0: none) */
+  markPicking: 0 | 1 | 2;
   /** the model the connected laser reports about itself ("P3"…), when it says; "" otherwise */
   laserModel: string;
   /** a job file on its way to the laser (lasers that take a whole file): preparing it, then sending
@@ -386,6 +388,7 @@ let state: AppState = {
   headCam: { open: false, src: null, busy: false, picking: false, at: "" },
   heightTarget: null,
   printCut: null,
+  markPicking: 0,
   laserModel: "",
   upload: null,
   toast: null,
@@ -662,7 +665,7 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "selectedOnly", "outputKey", "frameMode", "framing", "dotOn", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
+  "selectedOnly", "outputKey", "frameMode", "framing", "dotOn", "simFrame", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "markPicking", "headCam",
   "heightTarget", "printCut", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];
@@ -834,6 +837,7 @@ export function freshTab(machine: Machine | null, connKind: ConnKind, address: s
     // the camera set up for this laser, if any
     cameraDevice: (machine && state.cameraCalibs[machine.id]?.source) || "",
     headCam: { open: false, src: null, busy: false, picking: false, at: "" },
+    markPicking: 0,
     console: [],
     selection: [],
     inGroup: null,

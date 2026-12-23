@@ -30,11 +30,11 @@ export function measureText(a: Pt, b: Pt, u: Units) {
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { headOnDesign, jobOrigin } from "../lib/frame";
 import { placeOf, useDock } from "../lib/dock";
-import { marksOf } from "../lib/printCut";
+import { marksOf, runFor } from "../lib/printCut";
 import { wheelAction } from "../lib/wheel";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
-import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
+import { addTangentCircle, canMeasureHeight, markClicked, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
 import { groupedIds, isIn, levelOf, pathTo, unitOf } from "../lib/groups";
 import { useLengthUnit } from "./fields";
@@ -101,6 +101,9 @@ export function DesignCanvas() {
   const picking = useStore((s) => s.heightPicking);
   // head camera: after "Look at a spot" a target follows the mouse; a click sends the head there
   const looking = useStore((s) => s.headCam.picking);
+  // Print & Cut: the next click shows a printed mark in the photo; and where the marks were found
+  const markPicking = useStore((s) => s.markPicking);
+  const printRun = useStore((s) => s.printCut);
   const materialHeight = useStore((s) => s.materialHeight);
   const sides = useStore((s) => s.polygonSides);
   const [view, setViewRaw] = useState({ scale: 2, ox: 40, oy: 40 });
@@ -1016,6 +1019,24 @@ export function DesignCanvas() {
         ctx.textAlign = "left";
       });
 
+    // …and where they were found on the bed, until the design is lined up with them
+    const run = printCut ? runFor(doc, printRun) : null;
+    if (run && !run.aligned)
+      [run.m1, run.m2].forEach((m, i) => {
+        if (!m) return;
+        const p = toPx(m), r = Math.max(9, 4.5 * view.scale);
+        ctx.strokeStyle = "#1fa34a"; ctx.fillStyle = "#1fa34a"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "bold 13px -apple-system, system-ui, sans-serif";
+        ctx.fillText(String(i + 1), p.x + r * 0.75 + 3, p.y + r * 0.75 + 11);
+      });
+    if (markPicking && cursor) {
+      const tp = toPx(cursor);
+      ctx.fillStyle = "#1fa34a"; ctx.font = "11px -apple-system, system-ui, sans-serif";
+      ctx.fillText(markPicking === 1 ? t("Click mark 1") : t("Click mark 2"), tp.x + 14, tp.y - 12);
+    }
+
     // head-camera spot (follows the mouse after "Look at a spot")
     if (looking && cursor) {
       const tp = toPx(cursor);
@@ -1250,6 +1271,8 @@ export function DesignCanvas() {
       cam.headCamLookAt({ x: Math.max(0, Math.min(bedW, p.x)), y: Math.max(0, Math.min(bedH, p.y)) }).catch((err: unknown) => toastMsg(String(err), "error"));
       return;
     }
+    // Print & Cut: a click on a printed mark in the photo
+    if (markPicking) return markClicked(p);
     // measuring: a click measures where the target is (under the mouse), then the target goes away
     if (ownFocus && picking) {
       setState({ heightTarget: { x: Math.max(0, Math.min(bedW, p.x)), y: Math.max(0, Math.min(bedH, p.y)) }, heightPicking: false });
@@ -1653,6 +1676,7 @@ export function DesignCanvas() {
         if (drag.current?.kind === "erase") { drag.current = null; force((n) => n + 1); return; }
         if (pen.current.length) { finishPen(false); return; }
         if (getState().heightPicking && !getState().measuring) { setState({ heightPicking: false }); return; }
+        if (getState().markPicking) { setState({ markPicking: 0 }); return; }
         if (getState().headCam.picking) { setState((s) => ({ headCam: { ...s.headCam, picking: false } })); return; }
         if (measure.current) { measure.current = null; force((n) => n + 1); return; }
         if (getState().tangentPick) { stopTangentCircles(); return; }
@@ -1693,7 +1717,7 @@ export function DesignCanvas() {
 
   const editsPath = sel.length === 1 && shownPaths(doc).has(sel[0]);
   const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));
-  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
+  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking || markPicking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
 
   return (
     <div className="canvas-wrap" ref={wrap}>

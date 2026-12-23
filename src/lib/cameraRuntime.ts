@@ -3,7 +3,8 @@
 import { t as tr } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { api, events, type XtoolPhoto } from "./api";
-import { applyH, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
+import { applyH, bedToImage, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
+import { brightness, type BedPicture } from "./findMarks";
 import { X1_TARGET_COUNT, x1CalibAt, x1ModelFromBlobs, type Blob, type DotSeen } from "./xcamAlign";
 import type { Pt } from "./types";
 import { getState, inTab, setState, tabLocal, toast } from "./store";
@@ -415,6 +416,37 @@ export function photoMapping(): { frame: ImageData; toBed: (px: Pt) => Pt; toPx:
     toBed: (px) => applyH(c.h, undistort(px, k1, c.imageW, c.imageH, k2, k3)),
     toPx: (bed) => distort(applyH(c.hInv, bed), k1, c.imageW, c.imageH, k2, k3),
   };
+}
+
+/** The photo laid flat on the bed, as sharp as it was taken: to look for something in it. Null without a photo. */
+export function bedPicture(): BedPicture | null {
+  const c = effectiveCalib(), m = getState().machine, frame = grabFrame();
+  if (!c || !m || !frame) return null;
+  const a = bedToImage(c, { x: m.bedW / 2, y: m.bedH / 2 }), b = bedToImage(c, { x: m.bedW / 2 + 1, y: m.bedH / 2 });
+  const own = Math.hypot(b.x - a.x, b.y - a.y) * (frame.width / c.imageW);
+  // no more pixels than the photo has, nor than can be searched in a few seconds
+  const ppm = Math.min(own, Math.sqrt(8e6 / (m.bedW * m.bedH)));
+  return brightness(warpToBed(frame, c, m.bedW, m.bedH, ppm), ppm);
+}
+
+/** photos of a print that has been taken off the bed since (Print & Cut's Next Print) */
+const before = new WeakSet<HTMLElement>();
+/** What's on the bed changes now: the photo doesn't show it any more. */
+export function photoIsOld() {
+  const el = sourceElement();
+  if (el && isStill(getState().cameraDevice)) before.add(el);
+}
+
+/** There's a photo that shows what's on this laser's bed (each new one is drawn: `cameraFrameSeq`). */
+export function hasBedPhoto(): boolean {
+  const el = overlay && currentCalib() ? sourceElement() : null;
+  return !!el && !before.has(el);
+}
+
+/** A photo can be taken now: by the laser's own camera over the network, or by a camera over the bed that's lined up. */
+export function cameraReady(s: ReturnType<typeof getState>): boolean {
+  const kind = capsFor(s.machine).camera, calib = s.machine ? s.cameraCalibs[s.machine.id] : undefined, tools = s.connected && !!linkCaps(s).tools;
+  return kind === "field" ? tools : kind === "head" ? tools && !!calib?.x1 : !!calib;
 }
 
 /** Take a new picture with the laser's camera (its own straightened photo, the X1's, or the camera over the bed) and

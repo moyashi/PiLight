@@ -3,15 +3,16 @@
 // both needed meanwhile.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  addRegistrationMarks, alignToPrint, clearCutPreview, connectOrSimulate, cutLineSet, dotFrames, exportArtworkSvg, finishPrintAndCut, frameCutLine, goNearMark2, lastSpots, makeCutLine, markPrinted, nextPrint, previewCutLine, recordMark, resetPrintAndCut, setJig,
+  addRegistrationMarks, alignToPrint, clearCutPreview, connectOrSimulate, cutLineSet, dotFrames, exportArtworkSvg, findMarksInPhoto, finishPrintAndCut, frameCutLine, goNearMark2, lastSpots, makeCutLine, markPrinted, nextPrint, pickMarkInPhoto, previewCutLine, recordMark, resetPrintAndCut, setJig,
   startCutLine, startsElsewhere, stopLaser, useLastSpots, useSelectedAsMarks,
 } from "../lib/actions";
-import { capsFor } from "../lib/caps";
+import { cameraReady, hasBedPhoto } from "../lib/cameraRuntime";
+import { capsFor, linkCaps } from "../lib/caps";
 import { simulating } from "../lib/connKinds";
 import { t } from "../lib/i18n";
 import { patchMachine } from "../lib/machineSettings";
 import { cutAround, cutLayer, lengthError, marksOf, PRINT_CUT_STEPS, runFor, stepsDone, twoMarks, type CutLineOptions } from "../lib/printCut";
-import { selectedItems, useStore } from "../lib/store";
+import { selectedItems, setState, useStore } from "../lib/store";
 import { fmtLen } from "../lib/units";
 import { CutLineSettings } from "./CutLineSettings";
 import { Num, Section, Segmented, Toggle } from "./fields";
@@ -19,10 +20,11 @@ import { JogArrows, JogSteps } from "./JogPad";
 
 export function PrintCutPane() {
   const machine = useStore((s) => s.machine);
+  const camera = useStore((s) => !!s.machine && (capsFor(s.machine).camera !== "none" || !!s.cameraCalibs[s.machine.id]));
   return (
     <Section title={t("Print & Cut")}>
-      {machine?.motion === "galvo" ? (
-        <div className="muted-text">{t("Print & Cut finds the printed marks by moving the head onto them. Galvo lasers have no moving head, so it doesn't work with this laser.")}</div>
+      {machine?.motion === "galvo" && !camera ? (
+        <div className="muted-text">{t("A galvo laser has no moving head to find the printed marks with, so Print & Cut needs a camera over the work area. Line one up with Tools ▸ Calibrate Laser….")}</div>
       ) : (
         <PrintCutSteps />
       )}
@@ -117,35 +119,60 @@ function FindMarks() {
   const machine = useStore((s) => s.machine);
   const last = useMemo(lastSpots, [machine, sim]);
   const units = useStore((s) => s.units);
+  // by the laser's camera, or a camera over the bed: some lasers' heads can't be moved from PiLight at all
+  const ready = useStore(cameraReady);
+  const photo = useStore((s) => s.cameraFrameSeq >= 0 && hasBedPhoto());
+  const picking = useStore((s) => s.markPicking);
+  const height = useStore((s) => capsFor(s.machine).ownFocus);
+  const moves = useStore((s) => s.connected && s.machine?.motion !== "galvo" && !linkCaps(s).noJog);
+  const byHead = moves || (hasPos && machine?.motion !== "galvo");
+  const camera = photo || ready;
+  const [looking, setLooking] = useState(false);
+  const look = async (what: () => Promise<void>) => { setLooking(true); try { await what(); } finally { setLooking(false); } };
+  // another step was opened: a click on the canvas is a click again
+  useEffect(() => () => setState({ markPicking: 0 }), []);
   const [size, setSize] = useState(10);
   useEffect(() => setSize(units === "in" ? 25.4 : 10), [units]);
   const line = (n: 1 | 2, found: boolean, wait: boolean) => (
     <div className="pc-step">
       <span className={found ? "" : "muted-text"}>{n === 1 ? t("Mark 1") : t("Mark 2")}{found && " ✓"}</span>
       <span className="row">
-        {n === 2 && !found && !wait && <button className="btn small" disabled={!hasPos} onClick={goNearMark2} title={t("Move the head about to where mark 2 should be (laser off)")}>{t("Go Near It")}</button>}
-        <button className={`btn small${!found && !wait ? " primary" : ""}`} disabled={!hasPos || wait} onClick={() => recordMark(n)} title={t("The laser is on this mark now")}>{found ? t("Record Again") : t("Record")}</button>
+        {photo && <button className={`btn small${picking === n ? " on" : ""}`} disabled={looking} onClick={() => (picking === n ? setState({ markPicking: 0 }) : void look(() => pickMarkInPhoto(n)))} title={t("Then click the middle of this mark in the photo")}>{t("Pick in Photo")}</button>}
+        {moves && n === 2 && !found && !wait && <button className="btn small" disabled={!hasPos} onClick={goNearMark2} title={t("Move the head about to where mark 2 should be (laser off)")}>{t("Go Near It")}</button>}
+        {byHead && <button className={`btn small${!found && !wait && !camera ? " primary" : ""}`} disabled={!hasPos || wait} onClick={() => recordMark(n)} title={t("The laser is on this mark now")}>{found ? t("Record Again") : t("Record")}</button>}
       </span>
     </div>
   );
   return (
     <>
-      <div className="muted-text">{t("Put the print flat on the bed. Move the head until the laser points at the middle of mark 1 and press Record, then do the same on mark 2. Don't move the print after that.")}</div>
-      {dot && <div className="muted-text">{t("Use the red dot: PiLight allows for its distance from the beam.")}</div>}
+      {camera && (
+        <>
+          <div className="muted-text">{t("Put the print flat on the bed and let PiLight find both marks in a photo. Don't move the print after that.")}</div>
+          {height && <div className="muted-text">{t("Set the material height first, so the photo lines up with the bed.")}</div>}
+          <div className="row">
+            <button className={`btn small${run.m1 && run.m2 ? "" : " primary"}`} disabled={looking} onClick={() => void look(() => findMarksInPhoto())}>{looking ? <><span className="spinner" />{t("Looking…")}</> : photo ? t("Find in Photo") : t("Take Photo and Find Marks")}</button>
+            {photo && ready && <button className="btn small" disabled={looking} onClick={() => void look(() => findMarksInPhoto(true))} title={t("The print has been moved since: take a new photo and look for the marks in it")}>{t("New Photo")}</button>}
+          </div>
+          {picking > 0 && <div className="warning">{picking === 1 ? t("Click the middle of mark 1 in the photo. Esc cancels.") : t("Click the middle of mark 2 in the photo. Esc cancels.")}</div>}
+        </>
+      )}
+      {byHead && <div className="muted-text">{camera ? t("Or by the head: move it until the laser points at the middle of mark 1 and press Record, then do the same on mark 2.") : t("Put the print flat on the bed. Move the head until the laser points at the middle of mark 1 and press Record, then do the same on mark 2. Don't move the print after that.")}</div>}
+      {byHead && dot && <div className="muted-text">{t("Use the red dot: PiLight allows for its distance from the beam.")}</div>}
       {last && !run.m1 && (
         <div className="pc-step">
           <span className="muted-text">{t("Is the print where the last one was, for example in a jig?")}</span>
           <button className="btn small" onClick={useLastSpots} title={t("Mark 1 at X {x1}, Y {y1} and mark 2 at X {x2}, Y {y2}, as last recorded on this laser. The laser's zero has to be where it was then: home it first if it can", { x1: fmtLen(last.m1.x, units), y1: fmtLen(last.m1.y, units), x2: fmtLen(last.m2.x, units), y2: fmtLen(last.m2.y, units) })}>{t("Use Last Positions")}</button>
         </div>
       )}
-      {!connected ? (
+      {connected && !byHead && !camera && <div className="warning">{t("PiLight can't move this laser's head, so it needs a photo of the bed to find the marks. Line the camera up first with Tools ▸ Calibrate Laser….")}</div>}
+      {!connected && !camera ? (
         <div className="row"><button className="btn small primary" onClick={() => void connectOrSimulate()} title={t("The marks are found by where the laser's head is, so it has to be connected. If it can't be reached, PiLight uses the virtual laser.")}>{t("Connect to the Laser")}</button></div>
       ) : (
         <>
-          {!hasPos && <div className="warning">{t("The laser hasn't reported where the head is yet.")}</div>}
-          <div className="jog"><JogArrows step={size} /><JogSteps step={size} setStep={setSize} /></div>
-          {line(1, !!run.m1, false)}
-          {line(2, !!run.m2, !run.m1)}
+          {moves && !hasPos && <div className="warning">{t("The laser hasn't reported where the head is yet.")}</div>}
+          {moves && <div className="jog"><JogArrows step={size} /><JogSteps step={size} setStep={setSize} /></div>}
+          {(byHead || photo) && line(1, !!run.m1, false)}
+          {(byHead || photo) && line(2, !!run.m2, !run.m1)}
         </>
       )}
     </>

@@ -15,6 +15,8 @@ import {
 } from "../printCut";
 import type { Doc, ImageItem, Item, Machine, MarkSpots, Path, Pt, VectorItem } from "../types";
 import { simulating } from "../connKinds";
+import { bedPicture, hasBedPhoto, isStill, photoIsOld, takePhoto } from "../cameraRuntime";
+import { findMarkNear, findMarks, type MarkShape } from "../findMarks";
 import { imageCache } from "./importing";
 import { dotFrames, frameJob, jog, startJob } from "./laser";
 
@@ -100,6 +102,81 @@ export function recordMark(which: 1 | 2) {
   setRun({ ...(which === 1 ? { m1: at } : { m2: at }), printed: true, aligned: null });
 }
 
+// ---- finding the marks in a photo of the bed (the user, 2026-12-23: the xTool P3's head can't be moved from PiLight)
+
+/** How a mark looks printed, about its center: as lines, or also filled for the user's own (PiLight doesn't know which
+ *  they printed). None for a mark that's a picture. */
+export function markLooks(doc: Doc, which: 1 | 2): MarkShape[] {
+  const marks = marksOf(doc), ids = doc.regMarks?.ids?.[which - 1];
+  if (!marks || !ids) return [];
+  const c = which === 1 ? marks.p1 : marks.p2, its = doc.items.filter((i) => ids.includes(i.id));
+  if (its.some((i) => i.kind !== "vector")) return [];
+  const paths = its.flatMap((i) => (i as VectorItem).paths).map((p) => ({ closed: p.closed, pts: p.pts.map((q) => ({ x: q.x - c.x, y: q.y - c.y })) }));
+  const own = its.every((i) => i.name.startsWith("Registration mark"));
+  return [false, true].filter((filled) => !filled || (!own && paths.some((p) => p.closed))).map((filled) => ({ paths, filled }));
+}
+
+/** A photo that shows this print: taken now when there's none, or `anew`. False: none came, or the tab was left. */
+async function photoOfPrint(anew = false): Promise<boolean> {
+  const { tabId, cameraDevice } = getState();
+  // a live camera shows what's there now; a still one only what was there then
+  if (anew || !hasBedPhoto() || !isStill(cameraDevice)) await takePhoto();
+  if (getState().tabId !== tabId) return false;
+  setState({ cameraOverlay: true });
+  // let the photo be drawn, and the button say it's looking
+  await new Promise((r) => setTimeout(r, 40));
+  return getState().tabId === tabId;
+}
+const failed = (e: unknown) => toast(String(e).replace(/^Error: /, ""), "error");
+
+/** Look for both marks in the photo. When they can't be told for certain, the user clicks them. */
+export async function findMarksInPhoto(anew = false) {
+  try {
+    if (!(await photoOfPrint(anew))) return;
+    const { doc } = getState(), marks = marksOf(doc), pic = bedPicture();
+    if (!marks || !pic) return;
+    let why: "none" | "several" = "none";
+    const one = markLooks(doc, 1), two = markLooks(doc, 2);
+    for (const a of one)
+      for (const b of two.filter((q) => q.filled === a.filled || one.length !== two.length)) {
+        const f = findMarks(pic, a, b, marks.p1, marks.p2);
+        if ("error" in f) { if (f.error === "several") why = "several"; continue; }
+        setState({ markPicking: 0 });
+        setRun({ m1: f.m1, m2: f.m2, printed: true, aligned: null });
+        return toast(tr("Found both marks. Check that the green circles 1 and 2 are on them in the photo."), "info", 7000);
+      }
+    setState({ markPicking: 1 });
+    toast(why === "several"
+      ? tr("More than one pair in the photo could be the marks. Click the middle of mark 1 in the photo, then mark 2.")
+      : tr("PiLight couldn't find the marks in the photo by itself. Click the middle of mark 1 in the photo, then mark 2."), "info", 9000);
+  } catch (e) {
+    failed(e);
+  }
+}
+
+/** The next click on the canvas says where this mark is in the photo. */
+export async function pickMarkInPhoto(which: 1 | 2) {
+  try {
+    if (await photoOfPrint()) setState({ markPicking: which });
+  } catch (e) {
+    failed(e);
+  }
+}
+
+/** The user clicked a mark in the photo: its exact middle if PiLight can make it out, else where they clicked. */
+export function markClicked(at: Pt) {
+  const { doc, markPicking: which, machine } = getState();
+  if (!which || !machine) return;
+  setState({ markPicking: 0 });
+  if (at.x < 0 || at.y < 0 || at.x > machine.bedW || at.y > machine.bedH) return toast(tr("That point is off the work area."), "error");
+  const pic = bedPicture();
+  let exact: Pt | null = null;
+  if (pic) for (const look of markLooks(doc, which)) exact ??= findMarkNear(pic, look, at);
+  setRun({ ...(which === 1 ? { m1: exact ?? at } : { m2: exact ?? at }), printed: true, aligned: null });
+  if (which === 1 && !runFor(doc, getState().printCut).m2) setState({ markPicking: 2 });
+  if (!exact) toast(tr("PiLight used the exact spot you clicked. For a better cut, zoom in and pick the mark again."), "info", 6000);
+}
+
 /** From mark 1, move the head (beam off) about to where mark 2 should be; how far the print is turned isn't known yet. */
 export function goNearMark2() {
   const s = getState(), marks = marksOf(s.doc), m1 = runFor(s.doc, s.printCut).m1;
@@ -125,6 +202,7 @@ export const setJig = (jig: boolean) => patchMachine({ printCut: { ...getState()
 
 /** Another copy of the same print: only the marks have to be found again. The cut line is put back as it was. */
 export async function nextPrint() {
+  photoIsOld();
   const { m1, m2, aligned, before } = runFor(getState().doc, getState().printCut);
   // in a jig it lies where the last one did: straight on to cutting (the user, 2026-12-22)
   if (getState().machine?.printCut?.jig) setRun({ cutDone: false, finished: false });
@@ -289,7 +367,8 @@ export async function exportArtworkSvg() {
         return `<image href="${src}" x="${it.x - x0}" y="${it.y - y0}" width="${it.w}" height="${it.h}" preserveAspectRatio="none" transform="${tf}"/>`;
       }
       return mode(it) === "line"
-        ? `<path d="${d(it.paths)}" fill="none" stroke="#000" stroke-width="0.2"/>`
+        // PiLight's own marks a little thicker, for the camera
+        ? `<path d="${d(it.paths)}" fill="none" stroke="#000" stroke-width="${it.name.startsWith("Registration mark") ? 0.4 : 0.2}"/>`
         : `<path d="${d(it.paths)}" fill="#000" fill-rule="evenodd"/>`;
     })
     .join("\n");

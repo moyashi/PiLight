@@ -146,9 +146,9 @@ Keep the lid closed while it takes a close-up. The window stays open while you w
 
 ## Print & Cut
 
-**Print & Cut** cuts around artwork you printed on paper or card. It doesn't use a camera: you line the cut up by
-moving the laser head onto two registration marks (small targets printed with the artwork). You need a laser with a
-moving head that reports where its head is, so it doesn't work with galvo lasers.
+**Print & Cut** cuts around artwork you printed on paper or card. The cut is lined up by two registration marks (small
+targets printed with the artwork). PiLight finds them in a photo from the laser's camera or a camera over the bed, or you
+move the laser head onto them. A galvo laser has no moving head, so it needs the camera.
 
 Open it with **View ▸ Print & Cut**. It takes you through seven steps and opens the next one when a step is done. Click
 an earlier step to go back to it.
@@ -161,10 +161,17 @@ an earlier step to go back to it.
    already, press **It's Printed**.
 3. **Find the marks on the bed**: put the print on the bed. If the laser isn't connected, press **Connect to the Laser**.
    When it can't be reached, PiLight connects to the virtual laser instead and says so, so you can try the steps (nothing
-   is really cut). Move the head with the arrows until the laser points at the middle of mark 1, and press **Record**.
+   is really cut).
+   **With a camera**: set the material height if your laser asks for one, then press **Take Photo and Find Marks** (or
+   **Find in Photo** if you've taken one already). Green circles 1 and 2 show where PiLight found the marks: check that
+   they're on the marks in the photo. If it can't find them, click the middle of mark 1 in the photo, then mark 2. Zoom in
+   to click exactly. **Pick in Photo** lets you click one of them again, and **New Photo** looks again after you've moved
+   the print. The cut is as exact as the camera's alignment.
+   **With the head**: move the head with the arrows until the laser points at the middle of mark 1, and press **Record**.
    **Go Near It** then moves the head about to where mark 2 should be. Line it up, and press **Record** again. If you've
    set up a [red dot](10-calibration.md#red-dot) that's used for framing, line up the dot: PiLight allows for its
-   distance from the beam. Don't move the print after this.
+   distance from the beam. PiLight can't move the head of xTool's newer lasers (such as the X1, P2 and P3), so use the camera
+   with those. Don't move the print after this.
 4. **Align the cut**: press **Align cut to print**. PiLight moves and turns the design to match the print, and sets
    **Start from** to **Absolute** if it was on something else, so the cut goes where the marks were found.
 5. **Cut line**: PiLight draws the line to cut along, round all the artwork or just what's selected. **Offset** is how
